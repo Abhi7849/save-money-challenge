@@ -130,6 +130,24 @@ th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;le
 svg.chart{width:100%;height:auto;display:block}
 footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding:8px 0 0}
 [hidden]{display:none!important}
+.tabs{align-items:center}.spacer{flex:1}
+.cur-label{color:var(--dim);font-size:13.5px;font-weight:600;white-space:nowrap}
+.dots-wrap{position:relative}
+.dots-btn{padding:8px 14px;border-radius:999px;background:var(--surface);color:var(--text);border:1px solid var(--border);font-size:20px;line-height:1}
+.cur-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:50;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.18);min-width:270px;max-height:70vh;overflow:auto;padding:6px}
+.cur-menu button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:none;border:0;color:var(--text);padding:10px 12px;border-radius:9px;font-size:14.5px}
+.cur-menu button:hover,.cur-menu button.sel{background:var(--marigold-soft)}
+.cur-menu .csym{font-family:"IBM Plex Mono",monospace;min-width:44px;color:var(--dim)}
+.cur-menu .ccode{margin-left:auto;color:var(--dim);font-size:12.5px}
+.cur-menu hr{border:0;border-top:1px solid var(--border);margin:6px 4px}
+.mic-btn{padding:12px 16px;border-radius:999px;background:var(--marigold-soft);border:1px solid var(--marigold);color:var(--text);font-size:18px;line-height:1}
+.mic-btn.listening{background:var(--stamp);border-color:var(--stamp);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(179,55,42,.5)}100%{box-shadow:0 0 0 14px rgba(179,55,42,0)}}
+.voice-status{margin-top:10px;color:var(--dim);font-size:14px;min-height:20px}
+.modal-back{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.modal h3{margin:0 0 8px}.modal p{color:var(--dim);line-height:1.55}
+.modal .row{justify-content:flex-end;margin-top:16px}
 </style>
 </head>
 <body>
@@ -137,12 +155,18 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
   <nav class="tabs" role="tablist" aria-label="Tracker sections">
     <button class="tab" role="tab" id="tab-challenge" aria-selected="true" aria-controls="panel-challenge">Challenge</button>
     <button class="tab" role="tab" id="tab-ledger" aria-selected="false" aria-controls="panel-ledger">Private ledger</button>
+    <span class="spacer"></span>
+    <span class="cur-label" id="curLabel">Indian Rupee ₹</span>
+    <span class="dots-wrap">
+      <button class="dots-btn" id="dotsBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Currency and options menu" title="Currency & options">⋮</button>
+      <span class="cur-menu" id="curMenu" role="menu" hidden></span>
+    </span>
   </nav>
 
   <!-- ============ CHALLENGE (privacy mode: no totals, dates, streaks, history) ============ -->
   <main id="panel-challenge" role="tabpanel" aria-labelledby="tab-challenge">
     <h1>2027 – 365 Days Money Saving Challenge</h1>
-    <p class="sub">Cancel all 365 numbers. Number N = ₹N — finish them all and you save ₹66,795 in 2027.
+    <p class="sub"><span id="subText">Cancel all 365 numbers. Number N = ₹N — finish them all and you save ₹66,795 in 2027.</span>
       Save any amount, any day: it splits and cancels automatically.</p>
 
     <section class="card hero" aria-label="Challenge progress">
@@ -168,9 +192,11 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
       <p class="hint">Type any amount and see the split before you submit. Exact number first,
         then the best combination; partial numbers get finished where possible.</p>
       <div class="row">
-        <input type="number" id="amt" min="1" step="1" inputmode="numeric" placeholder="Amount in ₹, e.g. 100" aria-label="Deposit amount in rupees">
+        <input type="number" id="amt" min="1" step="1" inputmode="numeric" placeholder="Amount, e.g. 100 — or tap 🎤 and speak" aria-label="Deposit amount in rupees">
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Speak amount in any language" title="Speak amount — any language">🎤</button>
         <button id="splitBtn">Split &amp; cancel</button>
         <button class="alt" id="undoBtn">Undo last deposit</button>
+        <button class="alt" id="resetBtn">Reset</button>
       </div>
       <div class="chips" aria-label="Quick amounts">
         <button class="chip" data-amt="10">₹10</button>
@@ -179,11 +205,13 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
         <button class="chip" data-amt="200">₹200</button>
         <button class="chip" data-amt="500">₹500</button>
       </div>
+      <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
       <div class="preview" id="preview" aria-live="polite"></div>
 
       <div class="command-row">
         <div class="row">
           <input type="text" id="cmd" placeholder='Or type a command — "I saved ₹200", "Undo my last deposit", "Show completed numbers"' aria-label="Natural language command">
+          <button class="mic-btn" id="micCmdBtn" type="button" aria-label="Speak a command in any language" title="Speak command — any language">🎤</button>
           <button class="alt" id="cmdBtn">Run</button>
         </div>
       </div>
@@ -433,12 +461,12 @@ function describeSplit(amount){
   var done = [], part = [];
   r.allocations.forEach(function(a){
     if (a[1] >= remainingOf(a[0])) done.push(a[0]);
-    else part.push(a[0] + " (₹" + (remainingOf(a[0]) - a[1]) + " left after)");
+    else part.push(a[0] + " ("+sym()+"" + (remainingOf(a[0]) - a[1]) + " left after)");
   });
-  var s = "₹" + amount + " will split as: ";
+  var s = ""+sym()+"" + amount + " will split as: ";
   if (done.length) s += "cancel <b>" + done.join(", ") + "</b>";
   if (part.length) s += (done.length ? " + " : "") + "partial <b>" + part.join(", ") + "</b>";
-  if (r.excess > 0) s += " — ₹" + r.excess + " is over the remaining target and won't be counted";
+  if (r.excess > 0) s += " — "+sym()+"" + r.excess + " is over the remaining target and won't be counted";
   return s + ".";
 }
 
@@ -458,9 +486,9 @@ function depositBanner(tx){
       return '<span class="done-chip">' + n + "</span>"; }).join("");
   if (part.length)
     html += "<br>Numbers partially updated: " + part.map(function(n){
-      return '<span class="part-chip">' + n + " · ₹" + remainingOf(n) + " left</span>"; }).join("");
+      return '<span class="part-chip">' + n + " · "+sym()+"" + remainingOf(n) + " left</span>"; }).join("");
   if (tx.excess > 0)
-    html += "<br>₹" + tx.excess + " was over the remaining target and was not counted.";
+    html += "<br>"+sym()+"" + tx.excess + " was over the remaining target and was not counted.";
   showBanner(html);
 }
 
@@ -491,14 +519,14 @@ function render(){
     if (st === "partial"){
       var p = Math.round(s / n * 100);
       tile.style.background = "linear-gradient(to top, var(--marigold-soft) " + p + "%, var(--surface) " + p + "%)";
-      tile.innerHTML = '<span class="n">' + n + '</span><small>₹' + (n - s) + " left</small>";
-      tile.title = "Partially saved — ₹" + (n - s) + " left";
+      tile.innerHTML = '<span class="n">' + n + '</span><small>'+sym()+'' + (n - s) + " left</small>";
+      tile.title = "Partially saved — "+sym()+"" + (n - s) + " left";
     } else if (st === "cancelled"){
       tile.innerHTML = '<span class="n">' + n + '</span><small>✓ done</small>';
       tile.title = "Completed";
     } else {
       tile.innerHTML = '<span class="n">' + n + "</span>";
-      tile.title = "Available — ₹" + n;
+      tile.title = "Available — "+sym()+"" + n;
     }
     tile.setAttribute("aria-label", "Number " + n + ", " + st);
     (function(num){ tile.addEventListener("click", function(){ selectNumber(num); }); })(n);
@@ -523,9 +551,9 @@ function renderDetail(){
     d.innerHTML = "<b>Number " + n + "</b> — ✓ completed and cancelled. 🎉";
   } else {
     d.innerHTML = "<b>Number " + n + "</b> — " +
-      (s > 0 ? "partially saved, <b>₹" + room + " left</b> to cancel it."
-             : "available, worth <b>₹" + n + "</b>.") +
-      '<div class="row"><button id="detailBtn">Deposit ₹' + room + " &amp; cancel " + n + "</button>" +
+      (s > 0 ? "partially saved, <b>"+sym()+"" + room + " left</b> to cancel it."
+             : "available, worth <b>"+sym()+"" + n + "</b>.") +
+      '<div class="row"><button id="detailBtn">Deposit '+sym()+'' + room + " &amp; cancel " + n + "</button>" +
       '<button class="alt" id="detailClose">Close</button></div>';
     $("detailBtn").addEventListener("click", function(){
       var r = applyDeposit(room, { target: n, requestId: newToken() });
@@ -591,7 +619,7 @@ function reportTable(title, rows){
   if (!rows.length) return "<div><h2>" + title + '</h2><p class="hint">No deposits yet.</p></div>';
   return "<div><h2>" + title + '</h2><div class="scroll"><table><thead><tr><th>Period</th><th>Net saved</th><th>Deposits</th></tr></thead><tbody>' +
     rows.map(function(r){
-      return "<tr><td>" + r.label + '</td><td class="mono">₹' + r.net.toLocaleString("en-IN") +
+      return "<tr><td>" + r.label + '</td><td class="mono">'+sym()+'' + r.net.toLocaleString("en-IN") +
         '</td><td class="mono">' + r.count + "</td></tr>";
     }).join("") + "</tbody></table></div></div>";
 }
@@ -613,7 +641,7 @@ function chartSVG(){
     pts.map(function(v, i){
       return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="3.5" fill="var(--accent)"/>';
     }).join("") +
-    '<text x="' + pad + '" y="18" fill="var(--dim)" font-size="13">₹' + max.toLocaleString("en-IN") + "</text>" +
+    '<text x="' + pad + '" y="18" fill="var(--dim)" font-size="13">'+sym()+'' + max.toLocaleString("en-IN") + "</text>" +
     '<text x="' + pad + '" y="' + (H - 8) + '" fill="var(--dim)" font-size="13">Cumulative savings</text></svg>';
 }
 function renderLedger(){
@@ -645,9 +673,9 @@ function renderLedger(){
 
   body.innerHTML =
     '<section class="ledger-stats">' +
-      stat("₹" + saved.toLocaleString("en-IN"), "Total saved") +
-      stat("₹" + (TARGET - saved).toLocaleString("en-IN"), "Remaining") +
-      stat("₹" + TARGET.toLocaleString("en-IN"), "Target") +
+      stat(""+sym()+"" + saved.toLocaleString("en-IN"), "Total saved") +
+      stat(""+sym()+"" + (TARGET - saved).toLocaleString("en-IN"), "Remaining") +
+      stat(""+sym()+"" + TARGET.toLocaleString("en-IN"), "Target") +
       stat(deposits.length, "Deposits") +
       stat(last ? fmtDate(last.at) : "—", "Last deposit") +
       stat(st.current + (st.current === 1 ? " day" : " days"), "Current streak") +
@@ -672,12 +700,12 @@ function renderLedger(){
           state.transactions.slice().reverse().map(function(t){
             var alloc = t.allocations.map(function(a){
               return a[1] >= a[0] || (t.type === "deposit" && savedOf(a[0]) >= a[0] && a[1] === remainingOf(a[0]) + a[1])
-                ? a[0] : a[0] + " (₹" + a[1] + ")";
+                ? a[0] : a[0] + " ("+sym()+"" + a[1] + ")";
             }).join(", ");
             return "<tr><td class='mono'>" + t.id + "</td><td>" + fmtDate(t.at) + "</td><td>" +
               (t.type === "reversal" ? "Reversal of #" + t.reverses : "Deposit") +
               (t.reversedBy ? " (undone)" : "") +
-              '</td><td class="mono">' + (t.type === "reversal" ? "−" : "") + "₹" +
+              '</td><td class="mono">' + (t.type === "reversal" ? "−" : "") + ""+sym()+"" +
               t.amount.toLocaleString("en-IN") + "</td><td class='mono'>" + alloc + "</td><td>" +
               (t.type === "deposit" && !t.reversedBy
                 ? '<button class="danger" data-undo="' + t.id + '" style="padding:7px 14px;font-size:13px">Undo</button>'
@@ -694,8 +722,9 @@ function renderLedger(){
   body.querySelectorAll("[data-undo]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var id = Number(btn.getAttribute("data-undo"));
-      if (!confirm("Undo deposit #" + id + "? A reversal entry will be written; history is never deleted.")) return;
-      undoTransaction(id); render(); renderLedger();
+      askConfirm("Undo deposit #"+id+"?","This deposit will be reversed and its numbers reopened. A reversal entry is written — history is never deleted.","Undo deposit",function(){
+        undoTransaction(id); render(); renderLedger();
+      });
     });
   });
   $("hideLedgerBtn").addEventListener("click", function(){
@@ -738,17 +767,7 @@ document.querySelectorAll(".chip").forEach(function(chip){
     $("splitBtn").focus();
   });
 });
-$("undoBtn").addEventListener("click", function(){
-  var last = lastUndoable();
-  if (!last){ showBanner("ℹ️ Nothing to undo."); return; }
-  if (!confirm("Undo your last deposit? The numbers it cancelled will reopen. " +
-               "A reversal entry is written — history is never deleted.")) return;
-  var rev = undoTransaction(last.id);
-  showBanner("↩️ <b>Last deposit undone.</b><br>Numbers reopened: " +
-    rev.allocations.map(function(a){
-      return '<span class="part-chip">' + a[0] + "</span>"; }).join(""));
-  render();
-});
+$("undoBtn").addEventListener("click", function(){ doUndoLast(); });
 document.querySelectorAll(".filter").forEach(function(btn){
   btn.addEventListener("click", function(){
     filter = btn.getAttribute("data-filter");
@@ -763,7 +782,8 @@ document.querySelectorAll(".filter").forEach(function(btn){
 function runCommand(text){
   var t = (text || "").trim().toLowerCase();
   if (!t) return;
-  if (/undo/.test(t)){ $("undoBtn").click(); return; }
+  if (/reset/.test(t)){ askReset(); return; }
+  if (/undo/.test(t)){ doUndoLast(); return; }
   if (/completed|cancelled numbers|done numbers/.test(t)){
     var done = [];
     for (var n = 1; n <= 365; n++) if (savedOf(n) >= n) done.push(n);
@@ -776,22 +796,216 @@ function runCommand(text){
   if (/how much.*(left|remaining)|remaining amount|total saved|show my savings/.test(t)){
     // explicit request only — totals are otherwise never shown on the dashboard
     var saved = totalSaved();
-    showBanner("💰 You asked explicitly: saved <b>₹" + saved.toLocaleString("en-IN") +
-      "</b>, remaining <b>₹" + (TARGET - saved).toLocaleString("en-IN") +
-      "</b> of ₹" + TARGET.toLocaleString("en-IN") + ". Full details are in the Private ledger tab.");
+    showBanner("💰 You asked explicitly: saved <b>"+sym()+"" + saved.toLocaleString("en-IN") +
+      "</b>, remaining <b>"+sym()+"" + (TARGET - saved).toLocaleString("en-IN") +
+      "</b> of "+sym()+"" + TARGET.toLocaleString("en-IN") + ". Full details are in the Private ledger tab.");
     return;
   }
-  var m = t.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/);
-  if (m && /(saved|deposit|added|add|put|₹|rs|rupees)/.test(t)){
-    doDeposit(Math.floor(Number(m[1])));
+  var spoken = parseSpokenAmount(t);
+  if (spoken && /(saved|deposit|added|add|put|rs|rupees|rupaye|\d)/.test(t)){
+    doDeposit(spoken);
     return;
   }
-  showBanner('🤔 Try: "I saved ₹200", "Added 50 rupees today", "Undo my last deposit", or "Show completed numbers".');
+  showBanner('🤔 Try: "I saved '+sym()+'200", "Added 50 rupees today", "Undo my last deposit", or "Show completed numbers".');
 }
 $("cmdBtn").addEventListener("click", function(){ runCommand($("cmd").value); $("cmd").value = ""; });
 $("cmd").addEventListener("keydown", function(e){
   if (e.key === "Enter"){ runCommand(e.target.value); e.target.value = ""; }
 });
+
+/* ================= currency ================= */
+var CURRENCIES=[
+ ["INR","Indian Rupee","₹"],["USD","US Dollar","$"],["EUR","Euro","€"],["GBP","British Pound","£"],
+ ["JPY","Japanese Yen","¥"],["AED","UAE Dirham","د.إ"],["AUD","Australian Dollar","A$"],["CAD","Canadian Dollar","C$"],
+ ["SGD","Singapore Dollar","S$"],["PKR","Pakistani Rupee","Rs"],["BDT","Bangladeshi Taka","৳"],["NPR","Nepalese Rupee","Rs"],
+ ["LKR","Sri Lankan Rupee","Rs"],["CNY","Chinese Yuan","¥"],["CHF","Swiss Franc","CHF"],["NZD","New Zealand Dollar","NZ$"],
+ ["HKD","Hong Kong Dollar","HK$"],["KRW","South Korean Won","₩"],["SAR","Saudi Riyal","﷼"],["QAR","Qatari Riyal","﷼"],
+ ["KWD","Kuwaiti Dinar","د.ك"],["ZAR","South African Rand","R"],["BRL","Brazilian Real","R$"],["MXN","Mexican Peso","$"],
+ ["RUB","Russian Ruble","₽"],["TRY","Turkish Lira","₺"],["IDR","Indonesian Rupiah","Rp"],["MYR","Malaysian Ringgit","RM"],
+ ["THB","Thai Baht","฿"],["PHP","Philippine Peso","₱"],["VND","Vietnamese Dong","₫"],["NGN","Nigerian Naira","₦"],
+ ["KES","Kenyan Shilling","KSh"],["EGP","Egyptian Pound","E£"],["PLN","Polish Zloty","zł"],["SEK","Swedish Krona","kr"],
+ ["NOK","Norwegian Krone","kr"],["DKK","Danish Krone","kr"]
+];
+var curCode=localStorage.getItem("save-money-challenge-currency")||"INR";
+function cur(){return CURRENCIES.find(function(c){return c[0]===curCode;})||CURRENCIES[0];}
+function sym(){return cur()[2];}
+function money(v){return sym()+Number(v).toLocaleString("en-IN");}
+function applyCurrency(){
+  var c=cur();
+  $("curLabel").textContent=c[1]+" "+c[2]+" · Total "+money(TARGET);
+  $("subText").textContent="Cancel all 365 numbers. Number N = "+sym()+"N — finish them all and you save "+money(TARGET)+" in 2027. Save any amount, any day: it splits and cancels automatically.";
+  $("amt").placeholder="Amount in "+c[2]+", e.g. 100 — or tap 🎤 and speak";
+  $("cmd").placeholder='Or type / speak a command — "I saved '+sym()+'200", "Undo", "Reset everything"';
+  document.querySelectorAll(".chip").forEach(function(ch){ch.textContent=sym()+ch.getAttribute("data-amt");});
+  buildCurMenu(); render(); if(ledgerRevealed)renderLedger();
+}
+function buildCurMenu(){
+  var m=$("curMenu"); m.innerHTML="";
+  var head=document.createElement("div");
+  head.style.cssText="padding:10px 12px;color:var(--dim);font-size:13px;line-height:1.5";
+  head.innerHTML="Currency chunein / Choose currency<br><b style='color:var(--text)'>Total save hoga: "+money(TARGET)+"</b> ("+cur()[1]+")";
+  m.appendChild(head);
+  CURRENCIES.forEach(function(c){
+    var b=document.createElement("button"); b.type="button"; b.setAttribute("role","menuitem");
+    if(c[0]===curCode)b.className="sel";
+    b.innerHTML='<span class="csym">'+c[2]+'</span><span>'+c[1]+'</span><span class="ccode">'+c[0]+(c[0]===curCode?" ✓":"")+"</span>";
+    b.addEventListener("click",function(){
+      curCode=c[0]; localStorage.setItem("save-money-challenge-currency",curCode);
+      m.hidden=true; $("dotsBtn").setAttribute("aria-expanded","false");
+      applyCurrency();
+      showBanner("💱 Currency: <b>"+c[1]+" ("+c[2]+")</b> — pura total save hoga <b>"+money(TARGET)+"</b>. Saare amounts ab "+c[2]+" me dikhenge.");
+    });
+    m.appendChild(b);
+  });
+  m.appendChild(document.createElement("hr"));
+  var r=document.createElement("button"); r.type="button";
+  r.innerHTML='<span class="csym">↺</span><span>Reset everything</span>';
+  r.addEventListener("click",function(){m.hidden=true;askReset();});
+  m.appendChild(r);
+}
+$("dotsBtn").addEventListener("click",function(e){
+  e.stopPropagation(); var m=$("curMenu"); m.hidden=!m.hidden;
+  $("dotsBtn").setAttribute("aria-expanded",String(!m.hidden));
+});
+document.addEventListener("click",function(e){
+  if(!$("curMenu").hidden && !$("curMenu").contains(e.target)){$("curMenu").hidden=true;$("dotsBtn").setAttribute("aria-expanded","false");}
+});
+
+/* ================= in-page confirmation (no confirm() dialogs) ================= */
+function askConfirm(title,body,yesLabel,onYes){
+  var back=document.createElement("div"); back.className="modal-back";
+  back.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h3>'+title+"</h3><p>"+body+
+    '</p><div class="row"><button class="alt" data-no>Cancel</button><button class="danger" data-yes>'+yesLabel+"</button></div></div>";
+  document.body.appendChild(back);
+  back.querySelector("[data-no]").addEventListener("click",function(){back.remove();});
+  back.addEventListener("click",function(e){if(e.target===back)back.remove();});
+  back.querySelector("[data-yes]").addEventListener("click",function(){back.remove();onYes();});
+  back.querySelector("[data-yes]").focus();
+}
+function doUndoLast(){
+  var last=lastUndoable();
+  if(!last){showBanner("ℹ️ Nothing to undo.");return;}
+  askConfirm("Undo last deposit?","Deposit #"+last.id+" ("+money(last.amount)+") will be reversed and its numbers reopened. A reversal entry is written — history is never deleted.","Undo deposit",function(){
+    var rev=undoTransaction(last.id);
+    showBanner("↩️ <b>Last deposit undone.</b><br>Numbers reopened: "+rev.allocations.map(function(a){return '<span class="part-chip">'+a[0]+"</span>";}).join(""));
+    render(); if(ledgerRevealed)renderLedger();
+  });
+}
+function askReset(){
+  askConfirm("Reset everything?","All cancelled numbers reopen and progress returns to 0/365, 0.00%. A reset reversal is written to history — nothing is silently deleted.","Reset everything",function(){
+    // reverse every active deposit so ledger stays traceable, ending exactly 0/365
+    var active=state.transactions.filter(function(t){return t.type==="deposit"&&!t.reversedBy;});
+    active.forEach(function(t){undoTransaction(t.id);});
+    selected=null; $("amt").value="";
+    showBanner("↺ <b>Reset done.</b> 0 / 365 numbers cancelled — 0.00%. Fresh start!");
+    render(); if(ledgerRevealed)renderLedger();
+  });
+}
+
+/* ================= voice: any language, any number ================= */
+// PARSER-START
+var NUM_WORDS={
+ // English
+ zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,
+ // Hindi / Hinglish (roman)
+ ek:1,do:2,teen:3,char:4,chaar:4,paanch:5,panch:5,chhe:6,chhah:6,saat:7,aath:8,nau:9,das:10,gyarah:11,barah:12,terah:13,chaudah:14,pandrah:15,solah:16,satrah:17,atharah:18,unnis:19,bees:20,ikkis:21,bais:22,teis:23,chaubis:24,pachis:25,pacchis:25,chhabbis:26,sattais:27,athais:28,untis:29,tees:30,ikattis:31,battis:32,taitis:33,chauntis:34,paitis:35,chhattis:36,saintis:37,adhtis:38,untalis:39,chalis:40,iktalis:41,bayalis:42,taitalis:43,chavalis:44,paitalis:45,chhiyalis:46,saintalis:47,adhtalis:48,unchaas:49,pachas:50,ikavan:51,bavan:52,tirpan:53,chavan:54,pachpan:55,chhappan:56,sattavan:57,athavan:58,unsath:59,saath:60,iksath:61,basath:62,tirsath:63,chausath:64,painsath:65,chhiyasath:66,sadsath:67,adsath:68,unhattar:69,sattar:70,ikhattar:71,bahattar:72,tihattar:73,chauhattar:74,pachhattar:75,chhihattar:76,sathattar:77,athhattar:78,unasi:79,assi:80,ikyasi:81,bayasi:82,tirasi:83,chaurasi:84,pachasi:85,chhiyasi:86,satasi:87,athasi:88,navasi:89,nabbe:90,ikyanve:91,banve:92,tiranve:93,chauranve:94,pachanve:95,chhiyanve:96,satanve:97,athanve:98,ninyanve:99,
+ // Hindi (Devanagari)
+ "एक":1,"दो":2,"तीन":3,"चार":4,"पाँच":5,"पांच":5,"छह":6,"सात":7,"आठ":8,"नौ":9,"दस":10,"ग्यारह":11,"बारह":12,"तेरह":13,"चौदह":14,"पंद्रह":15,"सोलह":16,"सत्रह":17,"अठारह":18,"उन्नीस":19,"बीस":20,"इक्कीस":21,"बाईस":22,"तेईस":23,"चौबीस":24,"पच्चीस":25,"छब्बीस":26,"सत्ताईस":27,"अट्ठाईस":28,"उनतीस":29,"तीस":30,"चालीस":40,"पचास":50,"साठ":60,"सत्तर":70,"अस्सी":80,"नब्बे":90,
+ // Marathi / Bengali / Gujarati / Punjabi (roman basics)
+ daha:10,vees:20,tees2:30,chaalees:40,pannas:50,saath2:60,sattar2:70,ainshi:80,nawwad:90,
+ dosh:10,kuri:20,trish:30,challish:40,ponchash:50,shaat:60,shottor:70,ashi:80,nobboi:90,eksho:100,
+ // Tamil / Telugu / Kannada / Malayalam (roman basics)
+ pathu:10,irupathu:20,muppathu:30,naapadhu:40,aimbadhu:50,arubadhu:60,ezhubadhu:70,enbadhu:80,thonnooru:90,nooru:100,
+ padi:10,iravai:20,muppai:30,nalabhai:40,yabhai:50,aravai:60,debhai:70,enabhai:80,tombhai:90,vanda:100,
+ hattu:10,ippattu:20,muvattu:30,nalvattu:40,aivattu:50,aravattu:60,eppattu:70,embattu:80,tombattu:90,nooru2:100,
+ pathu2:10,irupathu2:20,muppathu2:30,nalpathu:40,anpathu:50,arupathu:60,ezhupathu:70,enpathu:80,thonnooru2:90,nooru3:100
+};
+var SCALE_WORDS={hundred:100,sau:100,so:100,"सौ":100,shambhar:100,sho:100,soo:100,
+ thousand:1000,hazaar:1000,hazar:1000,"हज़ार":1000,"हजार":1000,hajar:1000,veyyi:1000,savira:1000,aayiram:1000,
+ lakh:100000,lac:100000,"लाख":100000,million:1000000,crore:10000000,karod:10000000};
+var DIGIT_SCRIPTS="०१२३४५६७८९০১২৩৪৫৬৭৮৯૦૧૨૩૪૫૬૭૮૯੦੧੨੩੪੫੬੭੮੯௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯൦൧൨൩൪൫൬൭൮൯";
+function normalizeDigits(t){
+  return t.replace(/[०-९০-৯૦-૯੦-੯௦-௯౦-౯೦-೯൦-൯]/g,function(ch){
+    var i=DIGIT_SCRIPTS.indexOf(ch); return i>=0?String(i%10):ch;
+  });
+}
+function parseSpokenAmount(text){
+  if(!text)return null;
+  var t=normalizeDigits(String(text).toLowerCase()).replace(/,/g,"");
+  var m=t.match(/\d+(?:\.\d+)?/);
+  if(m)return Math.floor(parseFloat(m[0]));
+  var words=t.replace(/[^a-z\u0900-\u097F\s-]/g," ").split(/[\s-]+/).filter(Boolean);
+  var total=0,current=0,found=false;
+  for(var i=0;i<words.length;i++){
+    var w=words[i].replace(/\d+$/,"");
+    if(w==="and"||w==="aur"||w==="rupees"||w==="rupaye"||w==="rupay"||w==="rs"||w==="dollars"||w==="dollar")continue;
+    if(Object.prototype.hasOwnProperty.call(NUM_WORDS,w)){current+=NUM_WORDS[w];found=true;}
+    else if(Object.prototype.hasOwnProperty.call(SCALE_WORDS,w)){
+      var sc=SCALE_WORDS[w];
+      if(sc===100){current=(current||1)*100;}
+      else{total+=(current||1)*sc;current=0;}
+      found=true;
+    }
+  }
+  var val=total+current;
+  return found&&val>0?val:null;
+}
+// PARSER-END
+
+var recognition=null,listeningBtn=null;
+function voiceSay(msg){$("voiceStatus").textContent=msg;}
+function startVoice(target){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){voiceSay("🎤 Voice is not supported in this browser — please use Chrome or Edge. You can still type the amount.");return;}
+  if(recognition){recognition.stop();return;}
+  recognition=new SR();
+  recognition.lang=navigator.language||"en-IN";
+  recognition.interimResults=true; recognition.maxAlternatives=3;
+  listeningBtn=target==="cmd"?$("micCmdBtn"):$("micBtn");
+  listeningBtn.classList.add("listening"); listeningBtn.textContent="⏹";
+  voiceSay("🎤 Listening… speak any amount in any language (e.g. \"do sau pachas\", \"two hundred fifty\", \"२५०\").");
+  recognition.onresult=function(ev){
+    var heard="",finalText="";
+    for(var i=ev.resultIndex;i<ev.results.length;i++){
+      heard+=ev.results[i][0].transcript;
+      if(ev.results[i].isFinal)finalText+=ev.results[i][0].transcript;
+    }
+    if(heard)voiceSay("🎤 Heard: \""+heard.trim()+"\"");
+    if(finalText)handleVoice(finalText.trim(),target,ev.results);
+  };
+  recognition.onerror=function(ev){
+    if(ev.error==="not-allowed"||ev.error==="service-not-allowed")
+      voiceSay("🎤 Microphone permission denied. Allow mic access in the browser address bar, then tap 🎤 again.");
+    else if(ev.error==="no-speech")voiceSay("🎤 Nothing heard — tap 🎤 and speak again.");
+    else voiceSay("🎤 Voice error ("+ev.error+") — try again or type the amount.");
+  };
+  recognition.onend=function(){
+    if(listeningBtn){listeningBtn.classList.remove("listening");listeningBtn.textContent="🎤";}
+    recognition=null;listeningBtn=null;
+  };
+  try{recognition.start();}catch(e){voiceSay("🎤 Could not start voice — try again.");recognition=null;}
+}
+function handleVoice(text,target,results){
+  var low=text.toLowerCase();
+  if(/\b(undo|wapas|vaapas|peeche)\b/.test(low)||low.indexOf("undo")>=0){voiceSay("🎤 Heard: \""+text+"\" — undo.");doUndoLast();return;}
+  if(/reset/.test(low)){voiceSay("🎤 Heard: \""+text+"\" — reset.");askReset();return;}
+  if(/completed|cancelled|complete numbers/.test(low)){runCommand("show completed numbers");return;}
+  // try alternatives for a parseable amount
+  var amount=parseSpokenAmount(text);
+  if(amount===null&&results){
+    for(var i=0;i<results.length&&amount===null;i++)
+      for(var j=1;j<results[i].length;j++){amount=parseSpokenAmount(results[i][j].transcript);if(amount!==null)break;}
+  }
+  if(amount===null){voiceSay("🎤 Heard: \""+text+"\" — number samajh nahi aaya. Try again, e.g. \"pachas\" or \"fifty\".");return;}
+  $("amt").value=amount; submitToken=newToken(); updatePreview();
+  voiceSay("🎤 Heard: \""+text+"\" → "+money(amount)+". Preview ready — tap Split & cancel to confirm.");
+  $("splitBtn").focus();
+}
+$("resetBtn").addEventListener("click",askReset);
+$("micBtn").addEventListener("click",function(){startVoice("amt");});
+$("micCmdBtn").addEventListener("click",function(){startVoice("cmd");});
+
+applyCurrency();
 
 render();
 renderLedger();
