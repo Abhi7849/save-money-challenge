@@ -1,128 +1,800 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Save Money Challenge — 365 Days</title>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 – 365 Days Money Saving Challenge</title>
+<meta name="description" content="Save Money Challenge — 365 Days: cancel numbers 1–365 (number N = ₹N). Enter any amount and it splits & cancels automatically. Privacy mode: no totals or dates on the dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
-.wrap{max-width:1100px;margin:0 auto;padding:20px}
-h1{margin:0 0 4px;font-size:28px}.sub{color:#94a3b8;margin-bottom:18px}
-.card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;margin-bottom:16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;text-align:center}
-.stat b{display:block;font-size:26px}.stat span{color:#94a3b8;font-size:13px}
-.pct{font-size:44px;font-weight:800;text-align:center}
-.bar{height:18px;background:#334155;border-radius:99px;overflow:hidden;margin:10px 0}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#84cc16);width:0;transition:width .4s}
-.row{display:flex;gap:10px;flex-wrap:wrap}input{flex:1;min-width:160px;padding:13px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:17px}
-button{padding:13px 20px;border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:700;cursor:pointer;font-size:15px}
-button.alt{background:#334155;color:#e2e8f0}button:disabled{opacity:.5}
-#preview,#result{margin-top:12px;color:#a5f3fc;min-height:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
-.cell{padding:10px 2px;text-align:center;border-radius:9px;background:#0f172a;border:1px solid #334155;cursor:pointer;font-size:14px;position:relative}
-.cell:hover{border-color:#22c55e}.cell.done{background:#14532d;border-color:#22c55e;color:#bbf7d0;text-decoration:line-through}
-.cell.partial{background:#713f12;border-color:#f59e0b;color:#fde68a}
-.cell small{display:block;font-size:10px;text-decoration:none}
-.legend{display:flex;gap:16px;flex-wrap:wrap;color:#94a3b8;font-size:13px;margin-bottom:10px}
-.dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
-footer{color:#64748b;text-align:center;padding:10px;font-size:13px}
-</style></head><body><div class="wrap">
-<h1>💰 Save Money Challenge</h1>
-<div class="sub">365 numbers. Cancel them all in 2027. Number N = ₹N. Total target ₹66,795 — but your money stays private: this page never shows totals or dates.</div>
+:root{
+  --bg:#eef4ef; --surface:#fbfdfb; --text:#0b3d2e; --dim:#4a5d52;
+  --border:#c9d8cc; --accent:#0b3d2e; --completed:#0b3d2e; --completed-text:#eaf6ec;
+  --marigold:#e8a020; --marigold-soft:#fbeecd; --stamp:#b3372a; --radius:12px;
+  --shadow:0 1px 3px rgba(11,61,46,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0a1f18; --surface:#10291f; --text:#e6f2e8; --dim:#9db8a6;
+    --border:#24483a; --accent:#2fbf8f; --completed:#2fbf8f; --completed-text:#06231a;
+    --marigold:#f2b544; --marigold-soft:#3a2f14; --stamp:#ff8a7a;
+    --shadow:0 1px 3px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.mono,.num,.tile,.stat b,.hero-pct{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 48px}
 
-<div class="card"><div class="pct" id="pct">0.00%</div><div class="bar"><i id="bar"></i></div>
-<div class="stats">
-<div class="stat"><b>365</b><span>Total challenge days</span></div>
-<div class="stat"><b id="done">0</b><span>Completed numbers</span></div>
-<div class="stat"><b id="partial">0</b><span>Partially completed</span></div>
-<div class="stat"><b id="left">365</b><span>Remaining numbers</span></div>
-</div></div>
+/* sticky tabs */
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);
+  display:flex;gap:8px;padding:14px 0 10px;border-bottom:1px solid var(--border)}
+.tab{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--dim);
+  font:inherit;font-weight:600;font-size:15px;padding:10px 20px;border-radius:999px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--completed-text)}
+.tab:focus-visible,button:focus-visible,input:focus-visible,.tile:focus-visible{outline:3px solid var(--marigold);outline-offset:2px}
 
-<div class="card"><h3 style="margin-top:0">Enter amount — it splits &amp; cancels automatically</h3>
-<div class="row"><input id="amt" type="number" min="1" placeholder="Amount in ₹, e.g. 100">
-<button id="go">Split &amp; cancel</button><button class="alt" id="undo">Undo last</button><button class="alt" id="reset">Reset</button></div>
-<div id="preview"></div><div id="result"></div></div>
+h1{font-size:22px;margin:22px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:0 0 18px;font-size:14.5px;line-height:1.5}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
 
-<div class="card"><div class="legend">
-<span><i class="dot" style="background:#0f172a;border:1px solid #475569"></i>Available</span>
-<span><i class="dot" style="background:#713f12"></i>Partially saved</span>
-<span><i class="dot" style="background:#14532d"></i>Completed / cancelled</span>
-<span>Tip: tap any number to cancel it directly.</span></div>
-<div class="grid" id="grid"></div></div>
-<footer>Your progress is saved privately in your own browser (localStorage). Nothing is uploaded anywhere.</footer>
+/* hero */
+.hero{text-align:center;padding:28px 20px 22px}
+.hero-pct{font-size:64px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.hero-sub{color:var(--dim);margin-top:8px;font-size:15px}
+.bar{height:16px;background:var(--marigold-soft);border:1px solid var(--border);
+  border-radius:999px;overflow:hidden;margin:18px auto 4px;max-width:720px}
+.bar i{display:block;height:100%;width:0;background:var(--marigold);border-radius:999px;transition:width .45s ease}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:14px 8px;text-align:center}
+.stat b{display:block;font-size:24px;font-weight:600}
+.stat span{color:var(--dim);font-size:12.5px;line-height:1.35;display:block;margin-top:4px}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.stat:last-child{grid-column:span 2}
+  .hero-pct{font-size:48px}}
+
+/* deposit */
+.card h2{margin:0 0 6px;font-size:17px}
+.hint{color:var(--dim);font-size:13.5px;margin:0 0 14px;line-height:1.5}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=number],input[type=text]{flex:1;min-width:170px;padding:13px 14px;border-radius:var(--radius);
+  border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+input::placeholder{color:var(--dim)}
+button{appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--completed-text);
+  font:inherit;font-weight:600;font-size:15px;padding:13px 22px;border-radius:var(--radius);cursor:pointer}
+button.alt{background:var(--surface);color:var(--text);border-color:var(--border)}
+button.danger{background:var(--surface);color:var(--stamp);border-color:var(--stamp)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{padding:8px 16px;border-radius:999px;background:var(--marigold-soft);
+  border:1px solid var(--marigold);color:var(--text);font-size:14px}
+.preview{margin-top:14px;min-height:22px;color:var(--dim);font-size:14.5px;line-height:1.55}
+.preview b{color:var(--text)}
+.command-row{margin-top:16px;padding-top:16px;border-top:1px dashed var(--border)}
+.banner{display:none;margin-bottom:16px;border:1px solid var(--marigold);background:var(--marigold-soft);
+  border-radius:var(--radius);padding:14px 16px;font-size:14.5px;line-height:1.6}
+.banner.show{display:block}
+.banner .done-chip{display:inline-block;background:var(--completed);color:var(--completed-text);
+  border-radius:999px;padding:2px 11px;margin:2px 3px;font-family:"IBM Plex Mono",monospace;font-size:13px}
+.banner .part-chip{display:inline-block;background:var(--surface);border:1px solid var(--marigold);
+  border-radius:999px;padding:2px 11px;margin:2px 3px;font-family:"IBM Plex Mono",monospace;font-size:13px}
+
+/* filters + grid */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filter{padding:8px 16px;border-radius:999px;background:var(--surface);color:var(--dim);
+  border:1px solid var(--border);font-size:14px}
+.filter[aria-pressed="true"]{background:var(--accent);color:var(--completed-text);border-color:var(--accent)}
+.legend{margin-left:auto;display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:13px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;border:1px solid var(--border)}
+.dot.av{background:var(--surface)} .dot.pa{background:var(--marigold-soft);border-color:var(--marigold)}
+.dot.co{background:var(--completed);border-color:var(--completed)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:7px}
+.tile{appearance:none;border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:var(--radius);min-height:54px;padding:8px 2px;cursor:pointer;font-size:15px;font-weight:500;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.25}
+.tile:hover{border-color:var(--marigold)}
+.tile small{font-size:10.5px;font-family:"IBM Plex Sans",sans-serif}
+.tile.partial{border-color:var(--marigold);color:var(--text)}
+.tile.partial small{color:var(--dim)}
+.tile.completed{background:var(--completed);border-color:var(--completed);color:var(--completed-text)}
+.tile.completed .n{text-decoration:line-through}
+.tile.completed small{opacity:.9}
+.tile.selected{outline:3px solid var(--marigold);outline-offset:1px}
+.detail{display:none;margin-bottom:14px;border:1px solid var(--marigold);background:var(--marigold-soft);
+  border-radius:var(--radius);padding:14px 16px;font-size:14.5px;line-height:1.6}
+.detail.show{display:block}
+.detail .row{margin-top:10px}
+.empty{color:var(--dim);text-align:center;padding:28px 0;font-size:14.5px}
+
+/* private ledger */
+.locked{text-align:center;padding:44px 20px}
+.locked .lock{font-size:40px}
+.locked p{color:var(--dim);line-height:1.6;max-width:520px;margin:12px auto 20px}
+.ledger-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+.num-list{display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow-y:auto}
+.num-list span{font-family:"IBM Plex Mono",monospace;font-size:12.5px;border:1px solid var(--border);
+  border-radius:999px;padding:2px 9px;background:var(--bg)}
+.report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+svg.chart{width:100%;height:auto;display:block}
+footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding:8px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="tabs" role="tablist" aria-label="Tracker sections">
+    <button class="tab" role="tab" id="tab-challenge" aria-selected="true" aria-controls="panel-challenge">Challenge</button>
+    <button class="tab" role="tab" id="tab-ledger" aria-selected="false" aria-controls="panel-ledger">Private ledger</button>
+  </nav>
+
+  <!-- ============ CHALLENGE (privacy mode: no totals, dates, streaks, history) ============ -->
+  <main id="panel-challenge" role="tabpanel" aria-labelledby="tab-challenge">
+    <h1>2027 – 365 Days Money Saving Challenge</h1>
+    <p class="sub">Cancel all 365 numbers. Number N = ₹N — finish them all and you save ₹66,795 in 2027.
+      Save any amount, any day: it splits and cancels automatically.</p>
+
+    <section class="card hero" aria-label="Challenge progress">
+      <div class="hero-pct" id="heroPct">0.00%</div>
+      <div class="hero-sub" id="heroSub">0 / 365 numbers cancelled</div>
+      <div class="bar" role="progressbar" id="barWrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <i id="barFill"></i>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Challenge counts">
+      <div class="stat"><b>365</b><span>Total challenge days</span></div>
+      <div class="stat"><b id="statDone">0</b><span>Completed numbers</span></div>
+      <div class="stat"><b id="statPartial">0</b><span>Partially completed</span></div>
+      <div class="stat"><b id="statLeft">365</b><span>Remaining numbers</span></div>
+      <div class="stat"><b id="statPct">0.00%</b><span>Completion %</span></div>
+    </section>
+
+    <div class="banner" id="banner" role="status" aria-live="polite"></div>
+
+    <section class="card" aria-label="Add a deposit">
+      <h2>Enter amount — it splits &amp; cancels automatically</h2>
+      <p class="hint">Type any amount and see the split before you submit. Exact number first,
+        then the best combination; partial numbers get finished where possible.</p>
+      <div class="row">
+        <input type="number" id="amt" min="1" step="1" inputmode="numeric" placeholder="Amount in ₹, e.g. 100" aria-label="Deposit amount in rupees">
+        <button id="splitBtn">Split &amp; cancel</button>
+        <button class="alt" id="undoBtn">Undo last deposit</button>
+      </div>
+      <div class="chips" aria-label="Quick amounts">
+        <button class="chip" data-amt="10">₹10</button>
+        <button class="chip" data-amt="50">₹50</button>
+        <button class="chip" data-amt="100">₹100</button>
+        <button class="chip" data-amt="200">₹200</button>
+        <button class="chip" data-amt="500">₹500</button>
+      </div>
+      <div class="preview" id="preview" aria-live="polite"></div>
+
+      <div class="command-row">
+        <div class="row">
+          <input type="text" id="cmd" placeholder='Or type a command — "I saved ₹200", "Undo my last deposit", "Show completed numbers"' aria-label="Natural language command">
+          <button class="alt" id="cmdBtn">Run</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Number board">
+      <div class="detail" id="detail"></div>
+      <div class="filters" role="group" aria-label="Filter numbers">
+        <button class="filter" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter" data-filter="available" aria-pressed="false">Available</button>
+        <button class="filter" data-filter="partial" aria-pressed="false">Partial</button>
+        <button class="filter" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+        <div class="legend">
+          <span><i class="dot av"></i>Available</span>
+          <span><i class="dot pa"></i>Partially saved</span>
+          <span><i class="dot co"></i>Completed</span>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="gridEmpty" hidden>No numbers in this state yet.</div>
+      <p class="hint" style="margin:14px 0 0">Tip: tap any number to see it up close and cancel it directly.</p>
+    </section>
+  </main>
+
+  <!-- ============ PRIVATE LEDGER (locked until explicitly revealed) ============ -->
+  <main id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger" hidden>
+    <h1>Private ledger</h1>
+    <p class="sub">Totals, dates and history live here only — never on the Challenge dashboard.</p>
+    <section class="card locked" id="ledgerLocked">
+      <div class="lock" aria-hidden="true">🔒</div>
+      <p>Your savings totals, deposit dates, streaks, reports and full transaction history are hidden.
+        They appear only when you explicitly ask, and hide again when you leave this tab.</p>
+      <button id="revealBtn">Show my private ledger</button>
+    </section>
+    <div id="ledgerBody" hidden></div>
+  </main>
+
+  <footer>Your progress is saved privately in your own browser. Nothing is uploaded anywhere —
+    share a screenshot of the board without revealing totals or dates.</footer>
 </div>
+
 <script>
-const KEY='save-money-challenge-v1';
-let S=JSON.parse(localStorage.getItem(KEY)||'{"saved":{},"history":[]}');
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-const rem=n=>n-(S.saved[n]||0);
-function allocate(amount){
-  let left=amount;const alloc=[];
-  // 1) exact number
-  if(left>0&&rem(left)===left&&left<=365&&!S.saved[left]){alloc.push([left,left]);left=0;}
-  // 2) finish partials first (smallest remaining)
-  if(left>0){Object.keys(S.saved).map(Number).filter(n=>rem(n)>0).sort((a,b)=>rem(a)-rem(b)).forEach(n=>{if(left>=rem(n)){alloc.push([n,rem(n)]);left-=rem(n);}});}
-  // 3) exact combination of available numbers (greedy largest-first works for 1..365 coin set when exact exists; verify)
-  if(left>0){
-    const avail=[];for(let n=365;n>=1;n--)if(!S.saved[n])avail.push(n);
-    let t=left;const pick=[];
-    for(const n of avail){if(n<=t){pick.push(n);t-=n;if(!t)break;}}
-    if(t===0){pick.forEach(n=>alloc.push([n,n]));left=0;}
-    else{ // complete as many as possible, leave at most one partial
-      let t2=left;const pick2=[];
-      for(const n of avail){if(n<t2){pick2.push(n);t2-=n;}}
-      pick2.forEach(n=>alloc.push([n,n]));left=t2;
-      if(left>0){const target=avail.find(n=>!pick2.includes(n)&&n>left)||avail.find(n=>!pick2.includes(n));
-        if(target){const give=Math.min(left,rem(target));alloc.push([target,give]);left-=give;}}
+"use strict";
+/* ================= allocation engine (pure, testable) ================= */
+// ALLOC-START
+function allocate(amount, saved){
+  amount = Math.floor(Number(amount));
+  var rem = function(n){ return n - (saved[n] || 0); };
+  var incomplete = [];
+  for (var n = 1; n <= 365; n++) if (rem(n) > 0) incomplete.push(n);
+  var totalRemaining = incomplete.reduce(function(s,n){ return s + rem(n); }, 0);
+  if (!amount || amount < 1 || totalRemaining === 0)
+    return { allocations: [], excess: Math.max(0, amount || 0) };
+  var excess = 0;
+  if (amount > totalRemaining){ excess = amount - totalRemaining; amount = totalRemaining; }
+
+  // 1) exact finish of a partial number (₹265 completes a 365 with ₹100 saved,
+  //    rather than cancelling the untouched number 265)
+  for (var i = 0; i < incomplete.length; i++){
+    var p = incomplete[i];
+    if (saved[p] && rem(p) === amount)
+      return { allocations: [[p, amount]], excess: excess };
+  }
+
+  // 2) exact number (untouched number equal to the deposit)
+  if (amount <= 365 && !saved[amount] && rem(amount) === amount)
+    return { allocations: [[amount, amount]], excess: excess };
+
+  var items = incomplete.map(function(n){
+    return { n: n, cost: rem(n), partial: !!saved[n] };
+  });
+
+  function finish(allocs){
+    // merge duplicates, sort by number
+    var byN = {};
+    allocs.forEach(function(a){ byN[a[0]] = (byN[a[0]] || 0) + a[1]; });
+    var out = Object.keys(byN).map(Number).sort(function(a,b){ return a-b; })
+      .map(function(n){ return [n, byN[n]]; });
+    return { allocations: out, excess: excess };
+  }
+
+  if (amount <= 6000){
+    // DP subset-sum: exact combination, preferring finishing partials, then fewer numbers.
+    var dp = new Array(amount + 1).fill(null);
+    dp[0] = { score: 0, item: null, prev: null };
+    items.forEach(function(it){
+      if (it.cost > amount) return;
+      for (var s = amount; s >= it.cost; s--){
+        var prev = dp[s - it.cost];
+        if (!prev) continue;
+        var score = prev.score + (it.partial ? 10000 : 0) - 1;
+        if (!dp[s] || score > dp[s].score)
+          dp[s] = { score: score, item: it, prev: prev };
+      }
+    });
+    function subsetOf(node){
+      var out = [];
+      while (node && node.item){ out.push(node.item); node = node.prev; }
+      return out;
+    }
+    if (dp[amount])
+      return finish(subsetOf(dp[amount]).map(function(it){ return [it.n, it.cost]; }));
+
+    // No exact combination: complete the largest possible subset, put the
+    // leftover into ONE number as a partial (prefer an existing partial).
+    for (var s2 = amount - 1; s2 >= 0; s2--){
+      if (!dp[s2]) continue;
+      var leftover = amount - s2;
+      var chosen = subsetOf(dp[s2]);
+      var chosenSet = {};
+      chosen.forEach(function(it){ chosenSet[it.n] = true; });
+      var targets = items.filter(function(it){ return !chosenSet[it.n] && it.cost > leftover; });
+      if (!targets.length) continue;
+      targets.sort(function(a,b){
+        if (a.partial !== b.partial) return a.partial ? -1 : 1; // finish-path first
+        return a.cost - b.cost;                                  // smallest room first
+      });
+      var allocs = chosen.map(function(it){ return [it.n, it.cost]; });
+      allocs.push([targets[0].n, leftover]);
+      return finish(allocs);
     }
   }
-  return{alloc,left};
+
+  // Large deposits: greedy — finish partials (smallest remaining first),
+  // then largest available numbers, at most one partial leftover.
+  var left = amount, greedy = [], used = {};
+  items.filter(function(it){ return it.partial; })
+    .sort(function(a,b){ return a.cost - b.cost; })
+    .forEach(function(it){
+      if (left >= it.cost){ greedy.push([it.n, it.cost]); used[it.n] = true; left -= it.cost; }
+    });
+  items.filter(function(it){ return !it.partial && !used[it.n]; })
+    .sort(function(a,b){ return b.cost - a.cost; })
+    .forEach(function(it){
+      if (left >= it.cost){ greedy.push([it.n, it.cost]); used[it.n] = true; left -= it.cost; }
+    });
+  if (left > 0){
+    var rest = items.filter(function(it){ return !used[it.n] && it.cost > left; })
+      .sort(function(a,b){
+        if (a.partial !== b.partial) return a.partial ? -1 : 1;
+        return a.cost - b.cost;
+      });
+    if (rest.length){ greedy.push([rest[0].n, left]); left = 0; }
+  }
+  if (left > 0) excess += left; // unreachable unless board nearly full; never invent
+  return finish(greedy);
 }
-function describe(amount){
-  const{alloc,left}=allocate(amount);if(!alloc.length)return'Nothing to allocate.';
-  const done=alloc.filter(([n,a])=>a===rem(n)).map(([n])=>n);
-  const part=alloc.filter(([n,a])=>a<rem(n)).map(([n,a])=>n+' (₹'+(rem(n)-a)+' left)');
-  let s='₹'+amount+' will split as: ';
-  if(done.length)s+='cancel '+done.join(', ');
-  if(part.length)s+=(done.length?' + ':'')+'partial '+part.join(', ');
-  if(left>0)s+=' — ₹'+left+' over target, not counted';
-  return s;
+// ALLOC-END
+
+/* ================= state (localStorage, per visitor) ================= */
+var KEY = "save-money-challenge-v2";
+var TARGET = 66795;
+var state = load();
+function load(){
+  try{
+    var raw = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (raw && raw.saved && Array.isArray(raw.transactions)) return raw;
+  }catch(e){}
+  return { saved: {}, transactions: [], nextId: 1, requestIds: [] };
 }
+function persist(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function savedOf(n){ return state.saved[n] || 0; }
+function remainingOf(n){ return n - savedOf(n); }
+function counts(){
+  var done = 0, partial = 0;
+  for (var n = 1; n <= 365; n++){
+    if (savedOf(n) >= n) done++;
+    else if (savedOf(n) > 0) partial++;
+  }
+  return { done: done, partial: partial, left: 365 - done };
+}
+function totalSaved(){
+  return state.transactions.reduce(function(s,t){
+    return s + (t.type === "reversal" ? -t.amount : t.amount);
+  }, 0);
+}
+
+/* ================= deposits / undo ================= */
+var submitToken = newToken();
+function newToken(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
+
+function applyDeposit(amount, opts){
+  opts = opts || {};
+  amount = Math.floor(Number(amount));
+  if (!amount || amount < 1) return { error: "Enter a valid amount in whole rupees." };
+  var requestId = opts.requestId || submitToken;
+  if (state.requestIds.indexOf(requestId) !== -1) return { duplicate: true };
+  var result;
+  if (opts.target){
+    var t = opts.target, room = remainingOf(t);
+    if (room <= 0) return { error: "Number " + t + " is already completed." };
+    var give = Math.min(amount, room);
+    result = { allocations: [[t, give]], excess: amount - give };
+  } else {
+    result = allocate(amount, state.saved);
+  }
+  if (!result.allocations.length)
+    return { error: "Challenge already complete 🎉 — all 365 numbers cancelled!" };
+  var allocated = result.allocations.reduce(function(s,a){ return s + a[1]; }, 0);
+  result.allocations.forEach(function(a){
+    state.saved[a[0]] = savedOf(a[0]) + a[1];
+  });
+  var tx = {
+    id: state.nextId++, type: "deposit", amount: allocated,
+    requested: amount, excess: result.excess,
+    allocations: result.allocations, at: new Date().toISOString(), reversedBy: null
+  };
+  state.transactions.push(tx);
+  state.requestIds.push(requestId);
+  if (state.requestIds.length > 200) state.requestIds = state.requestIds.slice(-200);
+  persist();
+  submitToken = newToken();
+  return { tx: tx };
+}
+
+function undoTransaction(id){
+  var tx = state.transactions.find(function(t){ return t.id === id; });
+  if (!tx || tx.type !== "deposit" || tx.reversedBy) return null;
+  tx.allocations.forEach(function(a){
+    state.saved[a[0]] = savedOf(a[0]) - a[1];
+    if (state.saved[a[0]] <= 0) delete state.saved[a[0]];
+  });
+  var reversal = {
+    id: state.nextId++, type: "reversal", amount: tx.amount,
+    allocations: tx.allocations, at: new Date().toISOString(), reverses: tx.id
+  };
+  tx.reversedBy = reversal.id;
+  state.transactions.push(reversal);
+  persist();
+  return reversal;
+}
+function lastUndoable(){
+  for (var i = state.transactions.length - 1; i >= 0; i--){
+    var t = state.transactions[i];
+    if (t.type === "deposit" && !t.reversedBy) return t;
+  }
+  return null;
+}
+
+/* ================= rendering: challenge ================= */
+var $ = function(id){ return document.getElementById(id); };
+var filter = "all", selected = null;
+
+function describeSplit(amount){
+  var r = allocate(amount, state.saved);
+  if (!r.allocations.length) return "Challenge already complete 🎉";
+  var done = [], part = [];
+  r.allocations.forEach(function(a){
+    if (a[1] >= remainingOf(a[0])) done.push(a[0]);
+    else part.push(a[0] + " (₹" + (remainingOf(a[0]) - a[1]) + " left after)");
+  });
+  var s = "₹" + amount + " will split as: ";
+  if (done.length) s += "cancel <b>" + done.join(", ") + "</b>";
+  if (part.length) s += (done.length ? " + " : "") + "partial <b>" + part.join(", ") + "</b>";
+  if (r.excess > 0) s += " — ₹" + r.excess + " is over the remaining target and won't be counted";
+  return s + ".";
+}
+
+function showBanner(html){
+  var b = $("banner");
+  b.innerHTML = html;
+  b.classList.add("show");
+}
+function depositBanner(tx){
+  var done = [], part = [];
+  tx.allocations.forEach(function(a){
+    if (savedOf(a[0]) >= a[0]) done.push(a[0]); else part.push(a[0]);
+  });
+  var html = "✅ <b>Deposit processed successfully.</b>";
+  if (done.length)
+    html += "<br>Numbers completed: " + done.map(function(n){
+      return '<span class="done-chip">' + n + "</span>"; }).join("");
+  if (part.length)
+    html += "<br>Numbers partially updated: " + part.map(function(n){
+      return '<span class="part-chip">' + n + " · ₹" + remainingOf(n) + " left</span>"; }).join("");
+  if (tx.excess > 0)
+    html += "<br>₹" + tx.excess + " was over the remaining target and was not counted.";
+  showBanner(html);
+}
+
 function render(){
-  const g=document.getElementById('grid');g.innerHTML='';let done=0,part=0;
-  for(let n=1;n<=365;n++){const s=S.saved[n]||0;const d=document.createElement('div');
-    d.className='cell'+(s>=n?' done':s>0?' partial':'');
-    d.innerHTML=n+(s>0&&s<n?'<small>₹'+(n-s)+' left</small>':'');
-    d.title=s>=n?'Completed':s>0?'Partially saved':'Tap to cancel ₹'+n;
-    d.onclick=()=>{if(s<n)deposit(n-s);};
-    if(s>=n)done++;else if(s>0)part++;g.appendChild(d);}
-  document.getElementById('done').textContent=done;
-  document.getElementById('partial').textContent=part;
-  document.getElementById('left').textContent=365-done;
-  const p=(done/365*100);document.getElementById('pct').textContent=p.toFixed(2)+'%';
-  document.getElementById('bar').style.width=p+'%';
+  var c = counts();
+  var pct = c.done / 365 * 100;
+  $("heroPct").textContent = pct.toFixed(2) + "%";
+  $("heroSub").textContent = c.done + " / 365 numbers cancelled";
+  $("barFill").style.width = pct + "%";
+  $("barWrap").setAttribute("aria-valuenow", pct.toFixed(2));
+  $("statDone").textContent = c.done;
+  $("statPartial").textContent = c.partial;
+  $("statLeft").textContent = c.left;
+  $("statPct").textContent = pct.toFixed(2) + "%";
+  $("undoBtn").disabled = !lastUndoable();
+
+  var grid = $("grid");
+  grid.innerHTML = "";
+  var shown = 0;
+  for (var n = 1; n <= 365; n++){
+    var s = savedOf(n);
+    var st = s >= n ? "cancelled" : s > 0 ? "partial" : "available";
+    if (filter !== "all" && filter !== st) continue;
+    shown++;
+    var tile = document.createElement("button");
+    tile.className = "tile" + (st === "cancelled" ? " completed" : st === "partial" ? " partial" : "")
+      + (selected === n ? " selected" : "");
+    if (st === "partial"){
+      var p = Math.round(s / n * 100);
+      tile.style.background = "linear-gradient(to top, var(--marigold-soft) " + p + "%, var(--surface) " + p + "%)";
+      tile.innerHTML = '<span class="n">' + n + '</span><small>₹' + (n - s) + " left</small>";
+      tile.title = "Partially saved — ₹" + (n - s) + " left";
+    } else if (st === "cancelled"){
+      tile.innerHTML = '<span class="n">' + n + '</span><small>✓ done</small>';
+      tile.title = "Completed";
+    } else {
+      tile.innerHTML = '<span class="n">' + n + "</span>";
+      tile.title = "Available — ₹" + n;
+    }
+    tile.setAttribute("aria-label", "Number " + n + ", " + st);
+    (function(num){ tile.addEventListener("click", function(){ selectNumber(num); }); })(n);
+    grid.appendChild(tile);
+  }
+  $("gridEmpty").hidden = shown > 0;
+  renderDetail();
+  updatePreview();
 }
-function deposit(amount){
-  amount=Math.floor(Number(amount));
-  if(!amount||amount<1){result('Enter a valid amount.');return;}
-  const{alloc,left}=allocate(amount);
-  if(!alloc.length){result('Challenge already complete 🎉');return;}
-  alloc.forEach(([n,a])=>S.saved[n]=(S.saved[n]||0)+a);
-  S.history.push({amount,alloc,left,at:new Date().toISOString()});save();render();
-  const done=alloc.filter(([n,a])=>S.saved[n]>=n).map(([n])=>n);
-  const part=alloc.filter(([n])=>S.saved[n]<n).map(([n])=>n);
-  result('✅ Deposit processed. Numbers completed: '+(done.join(', ')||'none')+(part.length?'. Partially updated: '+part.join(', '):'')+(left>0?'. ₹'+left+' was over the remaining target and was not counted.':''));
-  document.getElementById('amt').value='';document.getElementById('preview').textContent='';
+
+function selectNumber(n){
+  selected = (selected === n) ? null : n;
+  render();
+  if (selected) $("detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-const result=t=>document.getElementById('result').textContent=t;
-document.getElementById('amt').addEventListener('input',e=>{
-  const v=Math.floor(Number(e.target.value));
-  document.getElementById('preview').textContent=v>0?describe(v):'';});
-document.getElementById('go').onclick=()=>deposit(document.getElementById('amt').value);
-document.getElementById('amt').addEventListener('keydown',e=>{if(e.key==='Enter')deposit(e.target.value);});
-document.getElementById('undo').onclick=()=>{
-  const last=S.history.pop();if(!last){result('Nothing to undo.');return;}
-  last.alloc.forEach(([n,a])=>{S.saved[n]-=a;if(S.saved[n]<=0)delete S.saved[n];});
-  save();render();result('↩️ Last deposit undone. Numbers reopened: '+last.alloc.map(([n])=>n).join(', '));};
-document.getElementById('reset').onclick=()=>{
-  if(confirm('Reset the whole challenge? All cancelled numbers will reopen.')){
-    S={saved:{},history:[]};save();render();result('Reset done. 0/365 — fresh start!');}};
+function renderDetail(){
+  var d = $("detail");
+  if (!selected){ d.className = "detail"; d.innerHTML = ""; return; }
+  var n = selected, s = savedOf(n), room = remainingOf(n);
+  d.className = "detail show";
+  if (room <= 0){
+    d.innerHTML = "<b>Number " + n + "</b> — ✓ completed and cancelled. 🎉";
+  } else {
+    d.innerHTML = "<b>Number " + n + "</b> — " +
+      (s > 0 ? "partially saved, <b>₹" + room + " left</b> to cancel it."
+             : "available, worth <b>₹" + n + "</b>.") +
+      '<div class="row"><button id="detailBtn">Deposit ₹' + room + " &amp; cancel " + n + "</button>" +
+      '<button class="alt" id="detailClose">Close</button></div>';
+    $("detailBtn").addEventListener("click", function(){
+      var r = applyDeposit(room, { target: n, requestId: newToken() });
+      if (r.error){ showBanner("⚠️ " + r.error); return; }
+      depositBanner(r.tx); render();
+    });
+    $("detailClose").addEventListener("click", function(){ selected = null; render(); });
+  }
+}
+
+function updatePreview(){
+  var v = Math.floor(Number($("amt").value));
+  $("preview").innerHTML = v > 0 ? describeSplit(v) : "";
+  $("splitBtn").disabled = !(v > 0);
+}
+
+/* ================= rendering: private ledger ================= */
+var ledgerRevealed = false;
+function fmtDate(iso){
+  return new Date(iso).toLocaleString("en-IN", {
+    day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit"
+  });
+}
+function dayKey(iso){
+  var d = new Date(iso);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+function streaks(){
+  var days = {};
+  state.transactions.forEach(function(t){
+    var k = dayKey(t.at);
+    days[k] = (days[k] || 0) + (t.type === "reversal" ? -t.amount : t.amount);
+  });
+  var active = Object.keys(days).filter(function(k){ return days[k] > 0; }).sort();
+  var best = 0, run = 0, prev = null;
+  active.forEach(function(k){
+    var d = new Date(k + "T00:00:00");
+    run = (prev && (d - prev) === 86400000) ? run + 1 : 1;
+    best = Math.max(best, run); prev = d;
+  });
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var cursor = new Date(today);
+  if (!days[dayKey(cursor.toISOString())] || days[dayKey(cursor.toISOString())] <= 0)
+    cursor.setDate(cursor.getDate() - 1);
+  var current = 0;
+  while (days[dayKey(cursor.toISOString())] > 0){
+    current++; cursor.setDate(cursor.getDate() - 1);
+  }
+  return { current: current, best: best };
+}
+function groupReport(keyFn, labelFn){
+  var groups = {};
+  state.transactions.forEach(function(t){
+    var k = keyFn(t.at);
+    if (!groups[k]) groups[k] = { label: labelFn(t.at), net: 0, count: 0 };
+    groups[k].net += t.type === "reversal" ? -t.amount : t.amount;
+    if (t.type === "deposit") groups[k].count++;
+  });
+  return Object.keys(groups).sort().reverse().map(function(k){ return groups[k]; });
+}
+function reportTable(title, rows){
+  if (!rows.length) return "<div><h2>" + title + '</h2><p class="hint">No deposits yet.</p></div>';
+  return "<div><h2>" + title + '</h2><div class="scroll"><table><thead><tr><th>Period</th><th>Net saved</th><th>Deposits</th></tr></thead><tbody>' +
+    rows.map(function(r){
+      return "<tr><td>" + r.label + '</td><td class="mono">₹' + r.net.toLocaleString("en-IN") +
+        '</td><td class="mono">' + r.count + "</td></tr>";
+    }).join("") + "</tbody></table></div></div>";
+}
+function chartSVG(){
+  var pts = [], cum = 0;
+  state.transactions.forEach(function(t){
+    cum += t.type === "reversal" ? -t.amount : t.amount;
+    pts.push(cum);
+  });
+  if (!pts.length) return '<p class="hint">No deposits yet — your cumulative savings chart will appear here.</p>';
+  var W = 720, H = 220, pad = 34;
+  var max = Math.max.apply(null, pts.concat([1]));
+  var x = function(i){ return pad + (pts.length === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (pts.length - 1)); };
+  var y = function(v){ return H - pad - v / max * (H - 2 * pad); };
+  var line = pts.map(function(v, i){ return x(i).toFixed(1) + "," + y(v).toFixed(1); }).join(" ");
+  return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Cumulative savings chart">' +
+    '<line x1="' + pad + '" y1="' + (H - pad) + '" x2="' + (W - pad) + '" y2="' + (H - pad) + '" stroke="var(--border)"/>' +
+    '<polyline fill="none" stroke="var(--marigold)" stroke-width="3" stroke-linejoin="round" points="' + line + '"/>' +
+    pts.map(function(v, i){
+      return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="3.5" fill="var(--accent)"/>';
+    }).join("") +
+    '<text x="' + pad + '" y="18" fill="var(--dim)" font-size="13">₹' + max.toLocaleString("en-IN") + "</text>" +
+    '<text x="' + pad + '" y="' + (H - 8) + '" fill="var(--dim)" font-size="13">Cumulative savings</text></svg>';
+}
+function renderLedger(){
+  var body = $("ledgerBody");
+  if (!ledgerRevealed){ body.hidden = true; body.innerHTML = ""; $("ledgerLocked").hidden = false; return; }
+  $("ledgerLocked").hidden = true;
+  body.hidden = false;
+  var saved = totalSaved(), c = counts(), st = streaks();
+  var deposits = state.transactions.filter(function(t){ return t.type === "deposit"; });
+  var last = deposits.length ? deposits[deposits.length - 1] : null;
+  var completed = [], remaining = [];
+  for (var n = 1; n <= 365; n++) (savedOf(n) >= n ? completed : remaining).push(n);
+
+  var daily = groupReport(dayKey, function(iso){
+    return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  });
+  var weekly = groupReport(function(iso){
+    var d = new Date(iso); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // Monday
+    return dayKey(d.toISOString());
+  }, function(iso){
+    var d = new Date(iso); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return "Week of " + d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  });
+  var monthly = groupReport(function(iso){ return dayKey(iso).slice(0, 7); }, function(iso){
+    return new Date(iso).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  });
+
+  body.innerHTML =
+    '<section class="ledger-stats">' +
+      stat("₹" + saved.toLocaleString("en-IN"), "Total saved") +
+      stat("₹" + (TARGET - saved).toLocaleString("en-IN"), "Remaining") +
+      stat("₹" + TARGET.toLocaleString("en-IN"), "Target") +
+      stat(deposits.length, "Deposits") +
+      stat(last ? fmtDate(last.at) : "—", "Last deposit") +
+      stat(st.current + (st.current === 1 ? " day" : " days"), "Current streak") +
+      stat(st.best + (st.best === 1 ? " day" : " days"), "Best streak") +
+    "</section>" +
+    '<section class="card"><h2>Savings progress</h2>' + chartSVG() + "</section>" +
+    '<section class="card"><div class="report-grid">' +
+      reportTable("Daily report", daily) +
+      reportTable("Weekly report", weekly) +
+      reportTable("Monthly report", monthly) +
+    "</div></section>" +
+    '<section class="card"><h2>Completed numbers (' + completed.length + ')</h2>' +
+      (completed.length ? '<div class="num-list">' + completed.map(chip).join("") + "</div>"
+                        : '<p class="hint">None yet.</p>') +
+      '<h2 style="margin-top:18px">Remaining numbers (' + remaining.length + ')</h2>' +
+      (remaining.length ? '<div class="num-list">' + remaining.map(chip).join("") + "</div>"
+                        : '<p class="hint">None — challenge complete! 🎉</p>') +
+    "</section>" +
+    '<section class="card"><h2>Transaction history</h2>' +
+      (state.transactions.length
+        ? '<div class="scroll"><table><thead><tr><th>#</th><th>Date</th><th>Type</th><th>Amount</th><th>Allocations</th><th></th></tr></thead><tbody>' +
+          state.transactions.slice().reverse().map(function(t){
+            var alloc = t.allocations.map(function(a){
+              return a[1] >= a[0] || (t.type === "deposit" && savedOf(a[0]) >= a[0] && a[1] === remainingOf(a[0]) + a[1])
+                ? a[0] : a[0] + " (₹" + a[1] + ")";
+            }).join(", ");
+            return "<tr><td class='mono'>" + t.id + "</td><td>" + fmtDate(t.at) + "</td><td>" +
+              (t.type === "reversal" ? "Reversal of #" + t.reverses : "Deposit") +
+              (t.reversedBy ? " (undone)" : "") +
+              '</td><td class="mono">' + (t.type === "reversal" ? "−" : "") + "₹" +
+              t.amount.toLocaleString("en-IN") + "</td><td class='mono'>" + alloc + "</td><td>" +
+              (t.type === "deposit" && !t.reversedBy
+                ? '<button class="danger" data-undo="' + t.id + '" style="padding:7px 14px;font-size:13px">Undo</button>'
+                : "") + "</td></tr>";
+          }).join("") + "</tbody></table></div>"
+        : '<p class="hint">No transactions yet. History is permanent — undo writes a reversal, never deletes.</p>') +
+      '<div class="row" style="margin-top:16px"><button class="alt" id="hideLedgerBtn">Hide private ledger</button></div>' +
+    "</section>";
+
+  function stat(v, label){
+    return '<div class="stat"><b style="font-size:19px">' + v + "</b><span>" + label + "</span></div>";
+  }
+  function chip(n){ return "<span>" + n + "</span>"; }
+  body.querySelectorAll("[data-undo]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var id = Number(btn.getAttribute("data-undo"));
+      if (!confirm("Undo deposit #" + id + "? A reversal entry will be written; history is never deleted.")) return;
+      undoTransaction(id); render(); renderLedger();
+    });
+  });
+  $("hideLedgerBtn").addEventListener("click", function(){
+    ledgerRevealed = false; renderLedger();
+  });
+}
+
+/* ================= tabs ================= */
+function showTab(which){
+  var challenge = which === "challenge";
+  $("tab-challenge").setAttribute("aria-selected", challenge);
+  $("tab-ledger").setAttribute("aria-selected", !challenge);
+  $("panel-challenge").hidden = !challenge;
+  $("panel-ledger").hidden = challenge;
+  if (challenge){ ledgerRevealed = false; renderLedger(); } // leaving conceals again
+}
+$("tab-challenge").addEventListener("click", function(){ showTab("challenge"); });
+$("tab-ledger").addEventListener("click", function(){ showTab("ledger"); });
+$("revealBtn").addEventListener("click", function(){
+  ledgerRevealed = true; renderLedger();
+});
+
+/* ================= actions ================= */
+function doDeposit(amount){
+  var r = applyDeposit(amount, {});
+  if (r.duplicate){ showBanner("ℹ️ That deposit was already processed — not counted twice."); return; }
+  if (r.error){ showBanner("⚠️ " + r.error); return; }
+  $("amt").value = "";
+  depositBanner(r.tx);
+  render();
+}
+$("splitBtn").addEventListener("click", function(){ doDeposit($("amt").value); });
+$("amt").addEventListener("input", function(){ submitToken = newToken(); updatePreview(); });
+$("amt").addEventListener("keydown", function(e){ if (e.key === "Enter") doDeposit(e.target.value); });
+document.querySelectorAll(".chip").forEach(function(chip){
+  chip.addEventListener("click", function(){
+    $("amt").value = chip.getAttribute("data-amt");
+    submitToken = newToken();
+    updatePreview();
+    $("splitBtn").focus();
+  });
+});
+$("undoBtn").addEventListener("click", function(){
+  var last = lastUndoable();
+  if (!last){ showBanner("ℹ️ Nothing to undo."); return; }
+  if (!confirm("Undo your last deposit? The numbers it cancelled will reopen. " +
+               "A reversal entry is written — history is never deleted.")) return;
+  var rev = undoTransaction(last.id);
+  showBanner("↩️ <b>Last deposit undone.</b><br>Numbers reopened: " +
+    rev.allocations.map(function(a){
+      return '<span class="part-chip">' + a[0] + "</span>"; }).join(""));
+  render();
+});
+document.querySelectorAll(".filter").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    filter = btn.getAttribute("data-filter");
+    document.querySelectorAll(".filter").forEach(function(b){
+      b.setAttribute("aria-pressed", b === btn);
+    });
+    render();
+  });
+});
+
+/* natural-language commands */
+function runCommand(text){
+  var t = (text || "").trim().toLowerCase();
+  if (!t) return;
+  if (/undo/.test(t)){ $("undoBtn").click(); return; }
+  if (/completed|cancelled numbers|done numbers/.test(t)){
+    var done = [];
+    for (var n = 1; n <= 365; n++) if (savedOf(n) >= n) done.push(n);
+    showBanner(done.length
+      ? "🏆 <b>Completed numbers (" + done.length + "):</b><br>" + done.map(function(x){
+          return '<span class="done-chip">' + x + "</span>"; }).join("")
+      : "No numbers completed yet — your first deposit starts the board!");
+    return;
+  }
+  if (/how much.*(left|remaining)|remaining amount|total saved|show my savings/.test(t)){
+    // explicit request only — totals are otherwise never shown on the dashboard
+    var saved = totalSaved();
+    showBanner("💰 You asked explicitly: saved <b>₹" + saved.toLocaleString("en-IN") +
+      "</b>, remaining <b>₹" + (TARGET - saved).toLocaleString("en-IN") +
+      "</b> of ₹" + TARGET.toLocaleString("en-IN") + ". Full details are in the Private ledger tab.");
+    return;
+  }
+  var m = t.replace(/,/g, "").match(/(\d+(?:\.\d+)?)/);
+  if (m && /(saved|deposit|added|add|put|₹|rs|rupees)/.test(t)){
+    doDeposit(Math.floor(Number(m[1])));
+    return;
+  }
+  showBanner('🤔 Try: "I saved ₹200", "Added 50 rupees today", "Undo my last deposit", or "Show completed numbers".');
+}
+$("cmdBtn").addEventListener("click", function(){ runCommand($("cmd").value); $("cmd").value = ""; });
+$("cmd").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ runCommand(e.target.value); e.target.value = ""; }
+});
+
 render();
-</script></body></html>
+renderLedger();
+</script>
+</body>
+</html>
