@@ -148,6 +148,9 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
 .modal{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
 .modal h3{margin:0 0 8px}.modal p{color:var(--dim);line-height:1.55}
 .modal .row{justify-content:flex-end;margin-top:16px}
+.conv-note{color:var(--dim);font-size:13px;line-height:1.55;margin:10px 0 0}
+.conv-eq{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.cur-conv{padding:0 12px 10px;color:var(--dim);font-size:12.5px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -681,6 +684,7 @@ function renderLedger(){
       stat(st.current + (st.current === 1 ? " day" : " days"), "Current streak") +
       stat(st.best + (st.best === 1 ? " day" : " days"), "Best streak") +
     "</section>" +
+    conversionSection(saved) +
     '<section class="card"><h2>Savings progress</h2>' + chartSVG() + "</section>" +
     '<section class="card"><div class="report-grid">' +
       reportTable("Daily report", daily) +
@@ -813,6 +817,74 @@ $("cmd").addEventListener("keydown", function(e){
   if (e.key === "Enter"){ runCommand(e.target.value); e.target.value = ""; }
 });
 
+
+/* ================= currency conversion (approx equivalents) ================= */
+/* Rates are units of currency per 1 INR. Live rates fetched from open.er-api.com
+   (free, no key); built-in approximate fallback used offline. */
+var FALLBACK_RATES={INR:1,USD:0.01076,EUR:0.01006,GBP:0.00842,JPY:1.75,AED:0.0395,AUD:0.0172,CAD:0.0156,SGD:0.0145,PKR:2.98,BDT:1.34,NPR:1.6,LKR:3.36,CNY:0.0805,CHF:0.0099,NZD:0.0192,HKD:0.0878,KRW:16.4,SAR:0.0421,QAR:0.0408,KWD:0.00345,ZAR:0.205,BRL:0.068,MXN:0.228,RUB:1.12,TRY:0.475,IDR:186,MYR:0.0525,THB:0.405,PHP:0.66,VND:295,NGN:17.5,KES:1.45,EGP:0.56,PLN:0.044,SEK:0.118,NOK:0.124,DKK:0.077};
+var CONV_CODES=["INR","USD","EUR","GBP","JPY","AED","AUD","CAD","SGD","PKR","BDT","NPR","LKR","CNY"];
+var fxRates=null, fxSource="built-in approximate rates (offline)", fxDate="", fxFetching=false;
+try{
+  var fxCache=JSON.parse(localStorage.getItem("save-money-challenge-fx")||"null");
+  if(fxCache && fxCache.rates && (Date.now()-fxCache.at)<12*3600*1000){
+    fxRates=fxCache.rates; fxSource=fxCache.source||fxSource; fxDate=fxCache.date||"";
+  }
+}catch(e){}
+function rates(){ return fxRates || FALLBACK_RATES; }
+function convertAmt(amount, fromCode, toCode){
+  var r=rates();
+  if(!r[fromCode] || !r[toCode]) return null;
+  return amount / r[fromCode] * r[toCode]; /* via INR base */
+}
+function convSymbol(code){
+  var c=(typeof CURRENCIES!=="undefined") ? CURRENCIES.find(function(x){return x[0]===code;}) : null;
+  return c ? c[2] : code+" ";
+}
+function convName(code){
+  var c=(typeof CURRENCIES!=="undefined") ? CURRENCIES.find(function(x){return x[0]===code;}) : null;
+  return c ? c[1] : code;
+}
+function fmtConv(v, code){
+  if(v===null || !isFinite(v)) return "—";
+  var dec = (["JPY","KRW","VND","IDR"].indexOf(code)>=0 || Math.abs(v)>=1000) ? 0 : 2;
+  return convSymbol(code) + v.toLocaleString("en-IN",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+}
+function fetchFx(){
+  if(fxFetching || fxRates) return;
+  fxFetching=true;
+  fetch("https://open.er-api.com/v6/latest/INR").then(function(res){return res.json();}).then(function(d){
+    if(d && d.result==="success" && d.rates && d.rates.USD){
+      fxRates=d.rates; fxSource="open.er-api.com (live)";
+      fxDate=d.time_last_update_utc ? new Date(d.time_last_update_utc).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : "";
+      try{localStorage.setItem("save-money-challenge-fx",JSON.stringify({rates:fxRates,source:fxSource,date:fxDate,at:Date.now()}));}catch(e){}
+      if(typeof buildCurMenu==="function") buildCurMenu();
+      if(typeof ledgerRevealed!=="undefined" && ledgerRevealed) renderLedger();
+    }
+  }).catch(function(){ /* keep fallback rates */ }).then(function(){ fxFetching=false; });
+}
+function conversionSection(saved){
+  fetchFx();
+  var rows=CONV_CODES.filter(function(code){return code!==curCode;}).map(function(code){
+    return "<tr><td>"+convName(code)+" <span class='hint'>("+code+")</span></td>"+
+      "<td class='conv-eq'>"+fmtConv(convertAmt(TARGET,curCode,code),code)+"</td>"+
+      "<td class='conv-eq'>"+fmtConv(convertAmt(saved,curCode,code),code)+"</td>"+
+      "<td class='conv-eq'>"+fmtConv(convertAmt(TARGET-saved,curCode,code),code)+"</td></tr>";
+  }).join("");
+  return '<section class="card"><h2>Currency conversion — convert karenge toh kitna hoga?</h2>'+
+    '<p class="hint">Your target is <b>'+money(TARGET)+'</b> ('+cur()[1]+'). In other currencies that is approximately:</p>'+
+    '<div class="scroll"><table><thead><tr><th>Currency</th><th>Target '+money(TARGET)+' ≈</th><th>Saved '+money(saved)+' ≈</th><th>Remaining '+money(TARGET-saved)+' ≈</th></tr></thead><tbody>'+
+    rows+"</tbody></table></div>"+
+    '<p class="conv-note">≈ Approximate conversion only — exchange rate may change. Source: '+fxSource+(fxDate?" · "+fxDate:"")+
+    '. Your challenge numbers (1–365) and target '+money(TARGET)+' stay the same; this only shows what that amount is worth in another currency.</p></section>';
+}
+function conversionMenuLine(){
+  fetchFx();
+  var top=["INR","USD","EUR","GBP"].filter(function(code){return code!==curCode;}).slice(0,3);
+  return '<div class="cur-conv">'+money(TARGET)+' ≈ '+
+    top.map(function(code){return fmtConv(convertAmt(TARGET,curCode,code),code);}).join(" ≈ ")+
+    '<br>Approx rate, may change · '+fxSource+(fxDate?" · "+fxDate:"")+"</div>";
+}
+
 /* ================= currency ================= */
 var CURRENCIES=[
  ["INR","Indian Rupee","₹"],["USD","US Dollar","$"],["EUR","Euro","€"],["GBP","British Pound","£"],
@@ -845,6 +917,7 @@ function buildCurMenu(){
   head.style.cssText="padding:10px 12px;color:var(--dim);font-size:13px;line-height:1.5";
   head.innerHTML="Currency chunein / Choose currency<br><b style='color:var(--text)'>Total save hoga: "+money(TARGET)+"</b> ("+cur()[1]+")";
   m.appendChild(head);
+  var convLine=document.createElement("div"); convLine.innerHTML=conversionMenuLine(); m.appendChild(convLine);
   CURRENCIES.forEach(function(c){
     var b=document.createElement("button"); b.type="button"; b.setAttribute("role","menuitem");
     if(c[0]===curCode)b.className="sel";
