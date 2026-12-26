@@ -1030,12 +1030,44 @@ document.addEventListener("click",function(e){
 /* ================= sync by code (no server) + arbitrary converter ================= */
 // SYNC-START
 function encodeSyncCode(payload){
-  return "SMC1." + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  var json = JSON.stringify(payload), bin = "";
+  if (typeof TextEncoder !== "undefined"){
+    var bytes = new TextEncoder().encode(json);
+    for (var i=0;i<bytes.length;i+=0x8000)
+      bin += String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000));
+  } else bin = unescape(encodeURIComponent(json));
+  return "SMC1." + btoa(bin);
 }
 function decodeSyncCode(code){
-  code = String(code||"").trim();
-  if (code.indexOf("SMC1.") === 0) code = code.slice(5);
-  var data = JSON.parse(decodeURIComponent(escape(atob(code.replace(/\s+/g,"")))));
+  code = String(code||"").replace(/[\u200B-\u200D\uFEFF]/g,"");
+  /* Accept the code alone, or pasted inside surrounding text/quotes.
+     Prefix may be missing, lowercase, or separated by . : - _ or spaces. */
+  var marker = code.match(/SMC\s*1\s*[.:\-_]?/i);
+  if (marker) code = code.slice(marker.index + marker[0].length);
+  /* Strip ALL whitespace/newlines anywhere (copy/paste line wraps, spaces
+     typed while re-entering), plus wrapping quotes/backticks. */
+  code = code.replace(/\s+/g,"").replace(/^["'`]+/,"").replace(/["'`]+$/,"");
+  /* If extra text rode along after the code, keep the longest base64 run. */
+  if (/[^A-Za-z0-9+/=_-]/.test(code)){
+    var runs = code.match(/[A-Za-z0-9+/=_-]{20,}/g);
+    if (!runs) throw new Error("bad code");
+    code = runs.sort(function(a,b){return b.length-a.length;})[0];
+  }
+  /* Accept base64url (- _) as well as standard base64 (+ /). */
+  code = code.replace(/-/g,"+").replace(/_/g,"/");
+  /* Padding fix: drop any existing padding, re-pad to a multiple of 4. */
+  code = code.replace(/=+$/,"");
+  if (!/^[A-Za-z0-9+/]+$/.test(code)) throw new Error("bad code");
+  if (code.length % 4 === 1) code = code.slice(0,-1); /* stray trailing char */
+  while (code.length % 4) code += "=";
+  var bin = atob(code), text;
+  if (typeof TextDecoder !== "undefined"){
+    var bytes = new Uint8Array(bin.length);
+    for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    text = new TextDecoder("utf-8").decode(bytes);
+  } else text = decodeURIComponent(escape(bin));
+  var data = JSON.parse(text);
+  if (typeof data === "string") data = JSON.parse(data); /* double-encoded */
   if (!data || data.v !== 1 || !data.saved || typeof data.saved !== "object") throw new Error("bad code");
   var saved = {};
   Object.keys(data.saved).forEach(function(k){
