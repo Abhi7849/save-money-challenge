@@ -285,7 +285,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
     <div id="ledgerBody" hidden></div>
   </main>
 
-  <footer>Your progress auto-saves in your own browser (Saved ✓). There is no server sync — use ⋮ → Export/Import sync code to move it to another device. Nothing is uploaded anywhere —
+  <footer>Your progress auto-saves in your own browser (Saved ✓). There is no server sync — use ⋮ → short sync code ya backup file (.json) to move it to another device. Nothing is uploaded anywhere —
     share a screenshot of the board without revealing totals or dates.</footer>
 </div>
 
@@ -746,6 +746,7 @@ function renderLedger(){
             }).join(", ");
             return "<tr><td class='mono'>" + t.id + "</td><td>" + fmtDate(t.at) + "</td><td>" +
               (t.type === "reversal" ? "Reversal of #" + t.reverses : "Deposit") +
+              (t.note ? " (" + t.note + ")" : "") +
               (t.reversedBy ? " (undone)" : "") +
               '</td><td class="mono">' + (t.type === "reversal" ? "−" : "") + ""+sym()+"" +
               t.amount.toLocaleString("en-IN") + "</td><td class='mono'>" + alloc + "</td><td>" +
@@ -1004,9 +1005,9 @@ function buildCurMenu(){
   m.appendChild(document.createElement("hr"));
   var syncNote=document.createElement("div");
   syncNote.style.cssText="padding:8px 12px;color:var(--dim);font-size:12.5px;line-height:1.5";
-  syncNote.textContent="Sync: no server — copy a sync code to another device/browser.";
+  syncNote.textContent="Sync: no server — short sync code ya backup file se dusre device/browser par le jao.";
   m.appendChild(syncNote);
-  [["\u2b06","Export sync code",exportSync],["\u2b07","Import sync code",importSync],["\u21c4","Currency converter",openConverter]].forEach(function(it){
+  [["\u2b06","Export sync code (short)",exportSync],["\u2b07","Import sync code",importSync],["\ud83d\udcbe","Download backup file (.json)",function(){downloadBackup();}],["\ud83d\udcc1","Import backup file",function(){importBackupFile();}],["\u21c4","Currency converter",openConverter]].forEach(function(it){
     var b=document.createElement("button"); b.type="button";
     b.innerHTML='<span class="csym">'+it[0]+'</span><span>'+it[1]+"</span>";
     b.addEventListener("click",function(){m.hidden=true;$("dotsBtn").setAttribute("aria-expanded","false");it[2]();});
@@ -1029,68 +1030,227 @@ document.addEventListener("click",function(e){
 
 /* ================= sync by code (no server) + arbitrary converter ================= */
 // SYNC-START
-function encodeSyncCode(payload){
-  var json = JSON.stringify(payload), bin = "";
-  if (typeof TextEncoder !== "undefined"){
-    var bytes = new TextEncoder().encode(json);
-    for (var i=0;i<bytes.length;i+=0x8000)
-      bin += String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000));
-  } else bin = unescape(encodeURIComponent(json));
-  return "SMC1." + btoa(bin);
+var SYNC_CURRENCIES=["INR","USD","EUR","GBP","JPY","AED","AUD","CAD","SGD","PKR","BDT","NPR","LKR","CNY","CHF","NZD","HKD","KRW","SAR","QAR","KWD","ZAR","BRL","MXN","RUB","TRY","IDR","MYR","THB","PHP","VND","NGN","KES","EGP","PLN","SEK","NOK","DKK"];
+function syncChecksum(bytes){
+  var h=0x5a;
+  for(var i=0;i<bytes.length;i++) h=((h*33)^bytes[i])&255;
+  return h;
 }
-function decodeSyncCode(code){
-  code = String(code||"").replace(/[\u200B-\u200D\uFEFF]/g,"");
-  /* Accept the code alone, or pasted inside surrounding text/quotes.
-     Prefix may be missing, lowercase, or separated by . : - _ or spaces. */
-  var marker = code.match(/SMC\s*1\s*[.:\-_]?/i);
-  if (marker) code = code.slice(marker.index + marker[0].length);
-  /* Strip ALL whitespace/newlines anywhere (copy/paste line wraps, spaces
-     typed while re-entering), plus wrapping quotes/backticks. */
-  code = code.replace(/\s+/g,"").replace(/^["'`]+/,"").replace(/["'`]+$/,"");
-  /* If extra text rode along after the code, keep the longest base64 run. */
-  if (/[^A-Za-z0-9+/=_-]/.test(code)){
-    var runs = code.match(/[A-Za-z0-9+/=_-]{20,}/g);
-    if (!runs) throw new Error("bad code");
-    code = runs.sort(function(a,b){return b.length-a.length;})[0];
+var B64URL="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+function b64urlEncode(bytes){
+  var out="";
+  for(var i=0;i<bytes.length;i+=3){
+    var a=bytes[i], b=i+1<bytes.length?bytes[i+1]:0, c=i+2<bytes.length?bytes[i+2]:0;
+    out+=B64URL[a>>2]+B64URL[((a&3)<<4)|(b>>4)];
+    if(i+1<bytes.length) out+=B64URL[((b&15)<<2)|(c>>6)];
+    if(i+2<bytes.length) out+=B64URL[c&63];
   }
-  /* Accept base64url (- _) as well as standard base64 (+ /). */
-  code = code.replace(/-/g,"+").replace(/_/g,"/");
-  /* Padding fix: drop any existing padding, re-pad to a multiple of 4. */
-  code = code.replace(/=+$/,"");
-  if (!/^[A-Za-z0-9+/]+$/.test(code)) throw new Error("bad code");
-  if (code.length % 4 === 1) code = code.slice(0,-1); /* stray trailing char */
-  while (code.length % 4) code += "=";
-  var bin = atob(code), text;
-  if (typeof TextDecoder !== "undefined"){
-    var bytes = new Uint8Array(bin.length);
-    for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-    text = new TextDecoder("utf-8").decode(bytes);
-  } else text = decodeURIComponent(escape(bin));
-  var data = JSON.parse(text);
-  if (typeof data === "string") data = JSON.parse(data); /* double-encoded */
-  if (!data || data.v !== 1 || !data.saved || typeof data.saved !== "object") throw new Error("bad code");
-  var saved = {};
+  return out;
+}
+function b64urlDecode(str){
+  str=String(str||"").replace(/=+$/,"");
+  if(!/^[A-Za-z0-9\-_]+$/.test(str) || str.length%4===1) throw new Error("bad code");
+  var bytes=[], acc=0, nbits=0;
+  for(var i=0;i<str.length;i++){
+    acc=(acc<<6)|B64URL.indexOf(str[i]); nbits+=6;
+    if(nbits>=8){ nbits-=8; bytes.push((acc>>nbits)&255); }
+  }
+  return bytes;
+}
+function bitWriter(){
+  return { bytes:[], cur:0, nbits:0,
+    write:function(val,bits){
+      for(var i=bits-1;i>=0;i--){
+        this.cur=(this.cur<<1)|((val>>i)&1); this.nbits++;
+        if(this.nbits===8){ this.bytes.push(this.cur); this.cur=0; this.nbits=0; }
+      }
+    },
+    finish:function(){
+      if(this.nbits) this.bytes.push(this.cur<<(8-this.nbits));
+      return this.bytes;
+    } };
+}
+function bitReader(bytes){
+  return { bytes:bytes, pos:0,
+    read:function(bits){
+      var v=0;
+      for(var i=0;i<bits;i++){
+        if(this.pos>=this.bytes.length*8) throw new Error("bad code");
+        v=(v<<1)|((this.bytes[this.pos>>3]>>(7-(this.pos&7)))&1); this.pos++;
+      }
+      return v;
+    } };
+}
+/* Short code (SMC2): currency index (6 bits) + partial count/entries +
+   completed bitset (365 bits, trailing zero bytes trimmed) + 1 checksum
+   byte, base64url. Max ~72 chars, far shorter on an early board, instead
+   of the full-history SMC1 code.
+   History is not carried; import adds one "imported" history entry. */
+function encodeShortSyncCode(payload){
+  payload=payload||{};
+  var saved=payload.saved||payload, currency=payload.currency||"INR";
+  var partials=[];
+  for(var n=1;n<=365;n++){
+    var v=Math.floor(Number(saved[n]))||0;
+    if(v>0&&v<n) partials.push([n,v]);
+  }
+  var w=bitWriter(), idx=SYNC_CURRENCIES.indexOf(currency);
+  if(idx>=0) w.write(idx,6);
+  else if(/^[A-Z]{3}$/.test(currency)){
+    w.write(63,6);
+    for(var i=0;i<3;i++) w.write(currency.charCodeAt(i),8);
+  } else w.write(0,6);
+  w.write(Math.min(partials.length,3),2);
+  if(partials.length>=3) w.write(partials.length,9);
+  partials.forEach(function(a){ w.write(a[0]-1,9); w.write(a[1]-1,9); });
+  var headerBytes=Math.ceil((w.bytes.length*8+w.nbits)/8);
+  for(n=1;n<=365;n++) w.write((Math.floor(Number(saved[n]))||0)>=n?1:0,1);
+  var bytes=w.finish();
+  /* Trim trailing zero bytes of the bitset (missing bits read back as 0),
+     so an early board gives a very short code; never trim into the header. */
+  while(bytes.length>headerBytes&&bytes[bytes.length-1]===0) bytes.pop();
+  bytes.push(syncChecksum(bytes));
+  return "SMC2."+b64urlEncode(bytes);
+}
+function decodeShortSyncCode(body){
+  var bytes=b64urlDecode(body);
+  if(bytes.length<2) throw new Error("bad code");
+  var payload=bytes.slice(0,-1);
+  if(syncChecksum(payload)!==bytes[bytes.length-1]) throw new Error("bad code");
+  var r=bitReader(payload), idx=r.read(6), currency;
+  if(idx===63){
+    currency=String.fromCharCode(r.read(8),r.read(8),r.read(8));
+    if(!/^[A-Z]{3}$/.test(currency)) throw new Error("bad code");
+  } else if(idx<SYNC_CURRENCIES.length) currency=SYNC_CURRENCIES[idx];
+  else throw new Error("bad code");
+  var count=r.read(2);
+  if(count===3) count=r.read(9);
+  if(count>365) throw new Error("bad code");
+  var saved={}, partialNums={};
+  for(var i=0;i<count;i++){
+    var pn=r.read(9)+1, amt=r.read(9)+1;
+    if(pn>365||amt>=pn||partialNums[pn]) throw new Error("bad code");
+    partialNums[pn]=1; saved[pn]=amt;
+  }
+  var bitsetStart=r.pos;
+  if(payload.length*8>bitsetStart+365+7) throw new Error("bad code");
+  for(var n=1;n<=365;n++){
+    var bit;
+    if(r.pos<payload.length*8) bit=r.read(1);
+    else { bit=0; r.pos++; } /* trimmed trailing zero bytes */
+    if(bit){
+      if(partialNums[n]) throw new Error("bad code");
+      saved[n]=n;
+    }
+  }
+  for(var p=bitsetStart+365;p<payload.length*8;p++)
+    if((payload[p>>3]>>(7-(p&7)))&1) throw new Error("bad code");
+  var allocations=Object.keys(saved).map(function(k){return [Number(k),saved[k]];})
+    .sort(function(a,b){return a[0]-b[0];});
+  var total=allocations.reduce(function(s,a){return s+a[1];},0);
+  var txs=total>0?[{ id:1, type:"deposit", amount:total, requested:total, excess:0,
+    allocations:allocations, at:new Date().toISOString(), reversedBy:null, reverses:null,
+    note:"Imported via sync code", imported:true }]:[];
+  return { saved:saved, transactions:txs, nextId:total>0?2:1, currency:currency, short:true };
+}
+function normalizeSyncData(data){
+  if(!data||data.v!==1||!data.saved||typeof data.saved!=="object") throw new Error("bad code");
+  var saved={};
   Object.keys(data.saved).forEach(function(k){
-    var n = Number(k), v = Math.floor(Number(data.saved[k]));
-    if (n >= 1 && n <= 365 && v > 0) saved[n] = Math.min(v, n);
+    var n=Number(k), v=Math.floor(Number(data.saved[k]));
+    if(n>=1&&n<=365&&v>0) saved[n]=Math.min(v,n);
   });
-  var txs = Array.isArray(data.transactions) ? data.transactions.filter(function(t){
-    return t && (t.type === "deposit" || t.type === "reversal") && Array.isArray(t.allocations);
+  var txs=Array.isArray(data.transactions)?data.transactions.filter(function(t){
+    return t&&(t.type==="deposit"||t.type==="reversal")&&Array.isArray(t.allocations);
   }).map(function(t){
     return { id:Number(t.id)||0, type:t.type, amount:Math.floor(Number(t.amount))||0,
       requested:Math.floor(Number(t.requested))||Math.floor(Number(t.amount))||0,
       excess:Math.floor(Number(t.excess))||0,
       allocations:t.allocations.filter(function(a){return Array.isArray(a)&&a[0]>=1&&a[0]<=365&&a[1]>0;})
         .map(function(a){return [Number(a[0]),Math.floor(Number(a[1]))];}),
-      at:t.at||new Date().toISOString(), reversedBy:t.reversedBy||null, reverses:t.reverses||null };
-  }) : [];
-  return { saved:saved, transactions:txs,
-    nextId: Math.max(1, Number(data.nextId)|| (txs.length?Math.max.apply(null,txs.map(function(t){return t.id;}))+1:1)),
-    currency: (typeof data.currency==="string" && /^[A-Z]{3}$/.test(data.currency)) ? data.currency : "INR" };
+      at:t.at||new Date().toISOString(), reversedBy:t.reversedBy||null, reverses:t.reverses||null,
+      note:typeof t.note==="string"?t.note.replace(/[<>&"']/g,"").slice(0,80):null,
+      imported:!!t.imported };
+  }):[];
+  var nextId=Math.max(1,Number(data.nextId)||(txs.length?Math.max.apply(null,txs.map(function(t){return t.id;}))+1:1));
+  if(!txs.length){
+    var allocations=Object.keys(saved).map(function(k){return [Number(k),saved[k]];})
+      .sort(function(a,b){return a[0]-b[0];});
+    var total=allocations.reduce(function(s,a){return s+a[1];},0);
+    if(total>0){
+      txs=[{ id:1, type:"deposit", amount:total, requested:total, excess:0,
+        allocations:allocations, at:new Date().toISOString(), reversedBy:null, reverses:null,
+        note:"Imported", imported:true }];
+      nextId=Math.max(nextId,2);
+    }
+  }
+  return { saved:saved, transactions:txs, nextId:nextId,
+    currency:(typeof data.currency==="string"&&/^[A-Z]{3}$/.test(data.currency))?data.currency:"INR" };
+}
+function encodeSyncCode(payload){ /* legacy long SMC1 code, kept for compatibility */
+  var json=JSON.stringify(payload), bin="";
+  if(typeof TextEncoder!=="undefined"){
+    var bytes=new TextEncoder().encode(json);
+    for(var i=0;i<bytes.length;i+=0x8000)
+      bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  } else bin=unescape(encodeURIComponent(json));
+  return "SMC1."+btoa(bin);
+}
+function decodeLongSyncCode(code){
+  code=String(code||"").replace(/[\u200B-\u200D\uFEFF]/g,"");
+  var marker=code.match(/SMC\s*1\s*[.:\-_]?/i);
+  if(marker) code=code.slice(marker.index+marker[0].length);
+  code=code.replace(/\s+/g,"").replace(/^["'`]+/,"").replace(/["'`]+$/,"");
+  if(/[^A-Za-z0-9+/=_-]/.test(code)){
+    var runs=code.match(/[A-Za-z0-9+/=_-]{20,}/g);
+    if(!runs) throw new Error("bad code");
+    code=runs.sort(function(a,b){return b.length-a.length;})[0];
+  }
+  code=code.replace(/-/g,"+").replace(/_/g,"/");
+  code=code.replace(/=+$/,"");
+  if(!/^[A-Za-z0-9+/]+$/.test(code)) throw new Error("bad code");
+  if(code.length%4===1) code=code.slice(0,-1);
+  while(code.length%4) code+="=";
+  var bin=atob(code), text;
+  if(typeof TextDecoder!=="undefined"){
+    var bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    text=new TextDecoder("utf-8").decode(bytes);
+  } else text=decodeURIComponent(escape(bin));
+  var data=JSON.parse(text);
+  if(typeof data==="string") data=JSON.parse(data);
+  return normalizeSyncData(data);
+}
+function decodeSyncCode(code){
+  var raw=String(code||"").replace(/[\u200B-\u200D\uFEFF]/g,"");
+  var m2=raw.match(/SMC\s*2\s*[.:\-_]?/i);
+  if(m2){
+    var body=raw.slice(m2.index+m2[0].length).replace(/\s+/g,"")
+      .replace(/^["'`]+/,"").match(/^[A-Za-z0-9\-_]+={0,2}/);
+    if(!body) throw new Error("bad code");
+    return decodeShortSyncCode(body[0]);
+  }
+  if(/SMC\s*1/i.test(raw)) return decodeLongSyncCode(raw);
+  /* No prefix: try the short code first (checksum guards false positives),
+     then fall back to a prefix-less legacy long code. */
+  var cleaned=raw.replace(/\s+/g,"").replace(/^["'`]+/,"").replace(/["'`]+$/,"");
+  try{ return decodeShortSyncCode(cleaned); }catch(e){}
+  return decodeLongSyncCode(raw);
 }
 function makeSyncPayload(){
   return { v:1, currency:curCode, saved:state.saved, nextId:state.nextId,
     transactions:state.transactions };
+}
+function makeBackupPayload(){
+  return { app:"save-money-challenge", v:1, exportedAt:new Date().toISOString(),
+    currency:curCode, saved:state.saved, nextId:state.nextId,
+    transactions:state.transactions };
+}
+function parseBackupText(text){
+  var data=JSON.parse(String(text||"").trim());
+  if(typeof data==="string") data=JSON.parse(data);
+  if(data&&data.app&&data.app!=="save-money-challenge") throw new Error("bad backup");
+  return normalizeSyncData(data);
 }
 // SYNC-END
 function syncModal(title, bodyHtml){
@@ -1102,12 +1262,71 @@ function syncModal(title, bodyHtml){
   back.addEventListener("click",function(e){if(e.target===back)back.remove();});
   return back;
 }
+function importDataWithConfirm(data,label,onDone){
+  var done=Object.keys(data.saved).filter(function(n){return data.saved[n]>=Number(n);}).length;
+  var total=Object.keys(data.saved).reduce(function(s,k){return s+data.saved[k];},0);
+  askConfirm("Import this progress?",
+    label+" me "+done+" / 365 numbers completed hain (total "+total.toLocaleString("en-IN")+
+    "), currency "+data.currency+". Is browser ka current progress replace ho jayega.",
+    "Import & replace", function(){
+      state={saved:data.saved,transactions:data.transactions,nextId:data.nextId,requestIds:[]};
+      curCode=data.currency;
+      localStorage.setItem("save-money-challenge-currency",curCode);
+      persist(); selected=null; if(onDone)onDone();
+      applyCurrency(); render(); if(ledgerRevealed)renderLedger();
+      showBanner("⬇️ <b>Import ho gaya.</b> "+done+" / 365 numbers cancelled — wahi se continuation chalega. Saved ✓");
+    });
+}
+function downloadBackup(msgEl){
+  var name="save-money-challenge-backup-"+new Date().toISOString().slice(0,10)+".json";
+  var text=JSON.stringify(makeBackupPayload(),null,2);
+  var a=document.createElement("a");
+  try{
+    var url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+    a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url);},4000);
+  }catch(e){
+    a.href="data:application/json;charset=utf-8,"+encodeURIComponent(text);
+    a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  var msg="💾 Backup file download ho gayi: <b>"+name+"</b> — dusre device par ⋮ → Import backup file se restore karo.";
+  if(msgEl) msgEl.textContent="Backup file download ho gayi ✓ Dusre device par ⋮ → Import backup file se restore karo.";
+  else showBanner(msg);
+}
+function importBackupFile(back){
+  var input=document.createElement("input");
+  input.type="file"; input.accept=".json,application/json";
+  input.style.display="none"; document.body.appendChild(input);
+  input.addEventListener("change",function(){
+    var file=input.files&&input.files[0]; input.remove();
+    if(!file) return;
+    var fail=function(){
+      var m="⚠️ Ye backup file sahi nahi hai — Save Money Challenge ki .json backup file chuno.";
+      var el=back&&back.querySelector("#syncMsg");
+      if(el) el.textContent=m; else showBanner(m);
+    };
+    var read=function(text){
+      var data;
+      try{ data=parseBackupText(text); }catch(e){ fail(); return; }
+      importDataWithConfirm(data,"Backup file",function(){ if(back)back.remove(); });
+    };
+    if(file.text) file.text().then(read,fail);
+    else{
+      var reader=new FileReader();
+      reader.onload=function(){ read(reader.result); };
+      reader.onerror=fail;
+      reader.readAsText(file);
+    }
+  });
+  input.click();
+}
 function exportSync(){
-  var code=encodeSyncCode(makeSyncPayload());
+  var code=encodeShortSyncCode(makeSyncPayload());
   var back=syncModal("Export sync code",
-    "<p>No server sync hai — ye code dusre device/browser me Import karne se wahi progress waha aa jayega. Code private rakho, isme tumhara progress hai.</p>"+
-    '<textarea class="sync-area" id="syncOut" readonly>'+code+"</textarea>"+
-    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncCopy">Copy code</button></div>'+
+    "<p>No server sync hai — ye <b>short code</b> ("+code.length+" characters) dusre device/browser me Import karne se wahi board waha aa jayega. Puri history ke saath le jana hai toh backup file download karo. Code/file private rakho, isme tumhara progress hai.</p>"+
+    '<textarea class="sync-area" id="syncOut" readonly style="min-height:64px">'+code+"</textarea>"+
+    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncCopy">Copy code</button>'+
+    '<button class="alt" id="syncDownload">💾 Download backup file (.json)</button></div>'+
     '<p id="syncMsg" style="min-height:20px"></p>');
   var ta=back.querySelector("#syncOut"); ta.focus(); ta.select();
   back.querySelector("#syncCopy").addEventListener("click",function(){
@@ -1116,28 +1335,23 @@ function exportSync(){
       navigator.clipboard.writeText(code).then(done,function(){ta.select();document.execCommand("copy");done();});
     else{ta.select();document.execCommand("copy");done();}
   });
+  back.querySelector("#syncDownload").addEventListener("click",function(){
+    downloadBackup(back.querySelector("#syncMsg"));
+  });
 }
 function importSync(){
   var back=syncModal("Import sync code",
-    "<p>Dusre device se export kiya code yaha paste karo. Import karne se is browser ka current progress us code wale progress se replace ho jayega.</p>"+
-    '<textarea class="sync-area" id="syncIn" placeholder="SMC1.… code yaha paste karo"></textarea>'+
-    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncGo">Import</button></div>'+
+    "<p>Dusre device se export kiya short code yaha paste karo (purana lamba SMC1 code bhi chalega), ya backup file import karo. Import karne se is browser ka current progress replace ho jayega.</p>"+
+    '<textarea class="sync-area" id="syncIn" placeholder="SMC2.… code yaha paste karo" style="min-height:64px"></textarea>'+
+    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncGo">Import code</button>'+
+    '<button class="alt" id="syncFile">📁 Import backup file (.json)</button></div>'+
     '<p id="syncMsg" style="min-height:20px"></p>');
+  back.querySelector("#syncFile").addEventListener("click",function(){ importBackupFile(back); });
   back.querySelector("#syncGo").addEventListener("click",function(){
     var data;
     try{ data=decodeSyncCode(back.querySelector("#syncIn").value); }
-    catch(e){ back.querySelector("#syncMsg").textContent="⚠️ Code sahi nahi hai — pura code copy karke dobara paste karo."; return; }
-    var done=Object.keys(data.saved).filter(function(n){return data.saved[n]>=Number(n);}).length;
-    askConfirm("Import this progress?",
-      "Code me "+done+" / 365 numbers completed hain, currency "+data.currency+". Is browser ka current progress replace ho jayega.",
-      "Import & replace", function(){
-        state={saved:data.saved,transactions:data.transactions,nextId:data.nextId,requestIds:[]};
-        curCode=data.currency;
-        localStorage.setItem("save-money-challenge-currency",curCode);
-        persist(); selected=null; back.remove();
-        applyCurrency(); render(); if(ledgerRevealed)renderLedger();
-        showBanner("⬇️ <b>Sync import ho gaya.</b> "+done+" / 365 numbers cancelled — wahi se continuation chalega. Saved ✓");
-      });
+    catch(e){ back.querySelector("#syncMsg").textContent="⚠️ Code sahi nahi hai — pura short code copy karke dobara paste karo, ya backup file import karo."; return; }
+    importDataWithConfirm(data,"Code",function(){ back.remove(); });
   });
 }
 /* arbitrary currency-to-currency converter */
