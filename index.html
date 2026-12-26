@@ -196,6 +196,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
   text-transform:uppercase;letter-spacing:.06em}
 .countdown-done{font-weight:600;color:var(--text);background:var(--marigold-soft);
   border:1px solid var(--marigold);border-radius:var(--radius);padding:12px 14px}
+.countdown[hidden]{display:none}
 .countdown-ledger{margin:0 0 18px;max-width:560px}
 .countdown-ledger .countdown-label{text-align:left}
 @media(max-width:480px){.countdown-cell b{font-size:21px}.countdown-grid{gap:6px}}
@@ -302,7 +303,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
   <!-- ============ PRIVATE LEDGER (locked until explicitly revealed) ============ -->
   <main id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger" hidden>
     <h1>Private ledger</h1>
-    <div class="countdown countdown-ledger" data-countdown role="timer" aria-label="Challenge starts in, 1 January 2027">
+    <div class="countdown countdown-ledger" id="ledgerCountdown" data-countdown role="timer" aria-label="Challenge starts in, 1 January 2027">
       <p class="countdown-label" data-cd-label>⏳ Challenge starts in · <b>1 Jan 2027</b></p>
       <div class="countdown-grid" data-cd-grid>
         <div class="countdown-cell"><b data-cd="days">—</b><span>Days</span></div>
@@ -722,6 +723,8 @@ function chartSVG(){
 }
 function renderLedger(){
   var body = $("ledgerBody");
+  // Countdown shows only on the locked ledger screen (and hero); hide once revealed.
+  $("ledgerCountdown").hidden = ledgerRevealed;
   if (!ledgerRevealed){ body.hidden = true; body.innerHTML = ""; $("ledgerLocked").hidden = false; return; }
   $("ledgerLocked").hidden = true;
   body.hidden = false;
