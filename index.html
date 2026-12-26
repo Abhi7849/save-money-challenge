@@ -58,7 +58,19 @@ h1{font-size:22px;margin:22px 0 4px;letter-spacing:-.01em}
   box-shadow:var(--shadow);padding:14px 8px;text-align:center}
 .stat b{display:block;font-size:24px;font-weight:600}
 .stat span{color:var(--dim);font-size:12.5px;line-height:1.35;display:block;margin-top:4px}
-@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.stat:last-child{grid-column:span 2}
+
+.saved-ind{color:var(--dim);font-size:12.5px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s}
+.saved-ind.show{opacity:1}
+.voice-choices{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.voice-choices .vc-q{font-weight:700}
+.voice-choices button{padding:12px 22px;border-radius:999px;font-size:16px}
+.sync-area{width:100%;min-height:110px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);padding:10px;font-family:"IBM Plex Mono",monospace;font-size:12px;word-break:break-all}
+.conv-tool{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-top:12px}
+.conv-tool label{color:var(--dim);font-size:13px;display:block;margin-bottom:5px}
+.conv-tool input,.conv-tool select{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:15px}
+.conv-swap{padding:12px 16px;border-radius:999px}
+.conv-result{font-family:"IBM Plex Mono",monospace;font-size:26px;font-weight:600;margin:16px 0 6px;word-break:break-word}
+@media(max-width:720px){.conv-tool{grid-template-columns:1fr}.conv-swap{justify-self:center}.stats{grid-template-columns:repeat(2,1fr)}.stat:last-child{grid-column:span 2}
   .hero-pct{font-size:48px}}
 
 /* deposit */
@@ -178,6 +190,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
     <button class="tab" role="tab" id="tab-challenge" aria-selected="true" aria-controls="panel-challenge">Challenge</button>
     <button class="tab" role="tab" id="tab-ledger" aria-selected="false" aria-controls="panel-ledger">Private ledger</button>
     <span class="spacer"></span>
+    <span class="saved-ind" id="savedInd" aria-live="polite">Saved ✓</span>
     <span class="cur-label" id="curLabel">Indian Rupee ₹</span>
     <span class="dots-wrap">
       <button class="dots-btn" id="dotsBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Currency and options menu" title="Currency & options">⋮</button>
@@ -228,6 +241,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
         <button class="chip" data-amt="500">₹500</button>
       </div>
       <div class="voice-status" id="voiceStatus" aria-live="polite"></div>
+      <div class="voice-choices" id="voiceChoices" aria-live="polite"></div>
       <div class="preview" id="preview" aria-live="polite"></div>
 
       <div class="command-row">
@@ -271,7 +285,7 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
     <div id="ledgerBody" hidden></div>
   </main>
 
-  <footer>Your progress is saved privately in your own browser. Nothing is uploaded anywhere —
+  <footer>Your progress auto-saves in your own browser (Saved ✓). There is no server sync — use ⋮ → Export/Import sync code to move it to another device. Nothing is uploaded anywhere —
     share a screenshot of the board without revealing totals or dates.</footer>
 </div>
 
@@ -394,7 +408,8 @@ function load(){
   }catch(e){}
   return { saved: {}, transactions: [], nextId: 1, requestIds: [] };
 }
-function persist(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function markSaved(){ var el=document.getElementById("savedInd"); if(!el)return; el.textContent="Saved \u2713"; el.classList.add("show"); }
+function persist(){ localStorage.setItem(KEY, JSON.stringify(state)); markSaved(); }
 function savedOf(n){ return state.saved[n] || 0; }
 function remainingOf(n){ return n - savedOf(n); }
 function counts(){
@@ -707,6 +722,7 @@ function renderLedger(){
       stat(st.best + (st.best === 1 ? " day" : " days"), "Best streak") +
     "</section>" +
     conversionSection(saved) +
+    converterSection() +
     '<section class="card"><h2>Savings progress</h2>' + chartSVG() + "</section>" +
     '<section class="card"><div class="report-grid">' +
       reportTable("Daily report", daily) +
@@ -756,6 +772,7 @@ function renderLedger(){
   $("hideLedgerBtn").addEventListener("click", function(){
     ledgerRevealed = false; renderLedger();
   });
+  bindConverter();
   var refreshBtn = $("refreshRateBtn");
   if (refreshBtn) refreshBtn.addEventListener("click", function(){
     refreshBtn.disabled = true; refreshBtn.textContent = "Refreshing…";
@@ -977,11 +994,22 @@ function buildCurMenu(){
     if(c[0]===curCode)b.className="sel";
     b.innerHTML='<span class="csym">'+c[2]+'</span><span>'+c[1]+'</span><span class="ccode">'+c[0]+(c[0]===curCode?" ✓":"")+"</span>";
     b.addEventListener("click",function(){
-      curCode=c[0]; localStorage.setItem("save-money-challenge-currency",curCode);
+      curCode=c[0]; localStorage.setItem("save-money-challenge-currency",curCode); markSaved();
       m.hidden=true; $("dotsBtn").setAttribute("aria-expanded","false");
       applyCurrency();
       showBanner("💱 Currency: <b>"+c[1]+" ("+c[2]+")</b> — pura total save hoga <b>"+money(TARGET)+"</b>. Saare amounts ab "+c[2]+" me dikhenge.");
     });
+    m.appendChild(b);
+  });
+  m.appendChild(document.createElement("hr"));
+  var syncNote=document.createElement("div");
+  syncNote.style.cssText="padding:8px 12px;color:var(--dim);font-size:12.5px;line-height:1.5";
+  syncNote.textContent="Sync: no server — copy a sync code to another device/browser.";
+  m.appendChild(syncNote);
+  [["\u2b06","Export sync code",exportSync],["\u2b07","Import sync code",importSync],["\u21c4","Currency converter",openConverter]].forEach(function(it){
+    var b=document.createElement("button"); b.type="button";
+    b.innerHTML='<span class="csym">'+it[0]+'</span><span>'+it[1]+"</span>";
+    b.addEventListener("click",function(){m.hidden=true;$("dotsBtn").setAttribute("aria-expanded","false");it[2]();});
     m.appendChild(b);
   });
   m.appendChild(document.createElement("hr"));
@@ -997,6 +1025,143 @@ $("dotsBtn").addEventListener("click",function(e){
 document.addEventListener("click",function(e){
   if(!$("curMenu").hidden && !$("curMenu").contains(e.target)){$("curMenu").hidden=true;$("dotsBtn").setAttribute("aria-expanded","false");}
 });
+
+
+/* ================= sync by code (no server) + arbitrary converter ================= */
+// SYNC-START
+function encodeSyncCode(payload){
+  return "SMC1." + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+}
+function decodeSyncCode(code){
+  code = String(code||"").trim();
+  if (code.indexOf("SMC1.") === 0) code = code.slice(5);
+  var data = JSON.parse(decodeURIComponent(escape(atob(code.replace(/\s+/g,"")))));
+  if (!data || data.v !== 1 || !data.saved || typeof data.saved !== "object") throw new Error("bad code");
+  var saved = {};
+  Object.keys(data.saved).forEach(function(k){
+    var n = Number(k), v = Math.floor(Number(data.saved[k]));
+    if (n >= 1 && n <= 365 && v > 0) saved[n] = Math.min(v, n);
+  });
+  var txs = Array.isArray(data.transactions) ? data.transactions.filter(function(t){
+    return t && (t.type === "deposit" || t.type === "reversal") && Array.isArray(t.allocations);
+  }).map(function(t){
+    return { id:Number(t.id)||0, type:t.type, amount:Math.floor(Number(t.amount))||0,
+      requested:Math.floor(Number(t.requested))||Math.floor(Number(t.amount))||0,
+      excess:Math.floor(Number(t.excess))||0,
+      allocations:t.allocations.filter(function(a){return Array.isArray(a)&&a[0]>=1&&a[0]<=365&&a[1]>0;})
+        .map(function(a){return [Number(a[0]),Math.floor(Number(a[1]))];}),
+      at:t.at||new Date().toISOString(), reversedBy:t.reversedBy||null, reverses:t.reverses||null };
+  }) : [];
+  return { saved:saved, transactions:txs,
+    nextId: Math.max(1, Number(data.nextId)|| (txs.length?Math.max.apply(null,txs.map(function(t){return t.id;}))+1:1)),
+    currency: (typeof data.currency==="string" && /^[A-Z]{3}$/.test(data.currency)) ? data.currency : "INR" };
+}
+function makeSyncPayload(){
+  return { v:1, currency:curCode, saved:state.saved, nextId:state.nextId,
+    transactions:state.transactions };
+}
+// SYNC-END
+function syncModal(title, bodyHtml){
+  var back=document.createElement("div"); back.className="modal-back";
+  back.innerHTML='<div class="modal" role="dialog" aria-modal="true" style="max-width:560px"><h3>'+title+"</h3>"+bodyHtml+
+    '<div class="row"><button class="alt" data-close>Close</button></div></div>';
+  document.body.appendChild(back);
+  back.querySelector("[data-close]").addEventListener("click",function(){back.remove();});
+  back.addEventListener("click",function(e){if(e.target===back)back.remove();});
+  return back;
+}
+function exportSync(){
+  var code=encodeSyncCode(makeSyncPayload());
+  var back=syncModal("Export sync code",
+    "<p>No server sync hai — ye code dusre device/browser me Import karne se wahi progress waha aa jayega. Code private rakho, isme tumhara progress hai.</p>"+
+    '<textarea class="sync-area" id="syncOut" readonly>'+code+"</textarea>"+
+    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncCopy">Copy code</button></div>'+
+    '<p id="syncMsg" style="min-height:20px"></p>');
+  var ta=back.querySelector("#syncOut"); ta.focus(); ta.select();
+  back.querySelector("#syncCopy").addEventListener("click",function(){
+    var done=function(){back.querySelector("#syncMsg").textContent="Copied ✓ Ab dusre device par ⋮ → Import sync code me paste karo.";};
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(code).then(done,function(){ta.select();document.execCommand("copy");done();});
+    else{ta.select();document.execCommand("copy");done();}
+  });
+}
+function importSync(){
+  var back=syncModal("Import sync code",
+    "<p>Dusre device se export kiya code yaha paste karo. Import karne se is browser ka current progress us code wale progress se replace ho jayega.</p>"+
+    '<textarea class="sync-area" id="syncIn" placeholder="SMC1.… code yaha paste karo"></textarea>'+
+    '<div class="row" style="justify-content:flex-start;margin-top:12px"><button id="syncGo">Import</button></div>'+
+    '<p id="syncMsg" style="min-height:20px"></p>');
+  back.querySelector("#syncGo").addEventListener("click",function(){
+    var data;
+    try{ data=decodeSyncCode(back.querySelector("#syncIn").value); }
+    catch(e){ back.querySelector("#syncMsg").textContent="⚠️ Code sahi nahi hai — pura code copy karke dobara paste karo."; return; }
+    var done=Object.keys(data.saved).filter(function(n){return data.saved[n]>=Number(n);}).length;
+    askConfirm("Import this progress?",
+      "Code me "+done+" / 365 numbers completed hain, currency "+data.currency+". Is browser ka current progress replace ho jayega.",
+      "Import & replace", function(){
+        state={saved:data.saved,transactions:data.transactions,nextId:data.nextId,requestIds:[]};
+        curCode=data.currency;
+        localStorage.setItem("save-money-challenge-currency",curCode);
+        persist(); selected=null; back.remove();
+        applyCurrency(); render(); if(ledgerRevealed)renderLedger();
+        showBanner("⬇️ <b>Sync import ho gaya.</b> "+done+" / 365 numbers cancelled — wahi se continuation chalega. Saved ✓");
+      });
+  });
+}
+/* arbitrary currency-to-currency converter */
+var convFrom=localStorage.getItem("save-money-challenge-conv-from")||"INR";
+var convTo=localStorage.getItem("save-money-challenge-conv-to")||"USD";
+var convAmount=localStorage.getItem("save-money-challenge-conv-amount")||"66795";
+// CONV-START
+function convertAny(amount, fromCode, toCode){ return convertAmt(Number(amount), fromCode, toCode); }
+// CONV-END
+function currencyOptions(sel){
+  return CURRENCIES.map(function(c){
+    return '<option value="'+c[0]+'"'+(c[0]===sel?" selected":"")+">"+c[1]+" ("+c[0]+") "+c[2]+"</option>";
+  }).join("");
+}
+function converterSection(){
+  fetchFx();
+  return '<section class="card" id="converterCard" aria-label="Currency converter">'+
+    "<h2>Currency converter — kisi bhi currency se kisi bhi currency me</h2>"+
+    '<div class="conv-tool">'+
+      '<div><label for="convAmt">Amount</label><input type="number" id="convAmt" min="0" step="any" value="'+convAmount+'"></div>'+
+      '<button class="alt conv-swap" id="convSwap" type="button" title="Swap currencies" aria-label="Swap currencies">⇄</button>'+
+      '<div><label for="convFrom">From</label><select id="convFrom">'+currencyOptions(convFrom)+"</select></div>"+
+      '<div></div><div></div>'+
+      '<div><label for="convTo">To</label><select id="convTo">'+currencyOptions(convTo)+"</select></div>"+
+    "</div>"+
+    '<div class="conv-result" id="convResult"></div>'+
+    '<p class="conv-note" id="convRate"></p></section>';
+}
+function updateConverter(){
+  var amtEl=$("convAmt"); if(!amtEl)return;
+  convAmount=amtEl.value; convFrom=$("convFrom").value; convTo=$("convTo").value;
+  localStorage.setItem("save-money-challenge-conv-from",convFrom);
+  localStorage.setItem("save-money-challenge-conv-to",convTo);
+  localStorage.setItem("save-money-challenge-conv-amount",convAmount);
+  var amt=Number(convAmount), out=convertAny(amt,convFrom,convTo);
+  $("convResult").textContent=(isFinite(amt)?fmtConv(amt,convFrom):"—")+" ≈ "+fmtConv(out,convTo);
+  var one=convertAny(1,convFrom,convTo), back1=convertAny(1,convTo,convFrom);
+  $("convRate").textContent="Rate: "+convSymbol(convFrom)+"1 ≈ "+fmtConv(one,convTo)+" · "+
+    convSymbol(convTo)+"1 ≈ "+fmtConv(back1,convFrom)+" · Approx live rate ("+fxSource+(fxDate?", "+fxDate:"")+"), may change.";
+}
+function bindConverter(){
+  if(!$("convAmt"))return;
+  ["convAmt","convFrom","convTo"].forEach(function(id){
+    $(id).addEventListener("input",updateConverter);
+    $(id).addEventListener("change",updateConverter);
+  });
+  $("convSwap").addEventListener("click",function(){
+    var f=$("convFrom").value; $("convFrom").value=$("convTo").value; $("convTo").value=f;
+    updateConverter();
+  });
+  updateConverter();
+}
+function openConverter(){
+  showTab("ledger"); ledgerRevealed=true; renderLedger();
+  var el=$("converterCard"); if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+}
 
 /* ================= in-page confirmation (no confirm() dialogs) ================= */
 function askConfirm(title,body,yesLabel,onYes){
@@ -1045,11 +1210,22 @@ var NUM_WORDS={
  pathu:10,irupathu:20,muppathu:30,naapadhu:40,aimbadhu:50,arubadhu:60,ezhubadhu:70,enbadhu:80,thonnooru:90,nooru:100,
  padi:10,iravai:20,muppai:30,nalabhai:40,yabhai:50,aravai:60,debhai:70,enabhai:80,tombhai:90,vanda:100,
  hattu:10,ippattu:20,muvattu:30,nalvattu:40,aivattu:50,aravattu:60,eppattu:70,embattu:80,tombattu:90,nooru2:100,
- pathu2:10,irupathu2:20,muppathu2:30,nalpathu:40,anpathu:50,arupathu:60,ezhupathu:70,enpathu:80,thonnooru2:90,nooru3:100
+ pathu2:10,irupathu2:20,muppathu2:30,nalpathu:40,anpathu:50,arupathu:60,ezhupathu:70,enpathu:80,thonnooru2:90,nooru3:100,
+ // Spanish / Portuguese
+ uno:1,una:1,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,duzentos:200,trezentos:300,quinhentos:500,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,
+ um:1,dois:2,quatro:4,dez:10,onze:11,doze:12,treze:13,quatorze:14,quinze:15,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta2:70,oitenta:80,noventa2:90,
+ // French
+ deux:2,trois:3,quatre:4,cinq:5,sept:7,huit:8,neuf:9,dix:10,onze2:11,douze:12,treize:13,quatorze:14,quinze2:15,seize:16,vingt:20,trente:30,quarante:40,cinquante:50,soixante:60,
+ // German
+ eins:1,zwei:2,drei:3,vier:4,fuenf:5,funf:5,funfzig:50,funfzehn:15,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwoelf:12,zwanzig:20,dreissig:30,vierzig:40,fuenfzig:50,sechzig:60,siebzig:70,achtzig:80,neunzig:90,
+ // Urdu / Arabic roman basics, Bengali & Tamil script basics
+ aik:1,doh:2,teen2:3,chaar2:4,paanch2:5,das2:10,bees2:20,pachaas:50,sau2:100,
+ "এক":1,"দুই":2,"তিন":3,"চার":4,"পাঁচ":5,"দশ":10,"বিশ":20,"পঞ্চাশ":50,"একশো":100,
+ "ஒன்று":1,"இரண்டு":2,"மூன்று":3,"நான்கு":4,"ஐந்து":5,"பத்து":10,"இருபது":20,"ஐம்பது":50,"நூறு":100
 };
 var SCALE_WORDS={hundred:100,sau:100,so:100,"सौ":100,shambhar:100,sho:100,soo:100,
  thousand:1000,hazaar:1000,hazar:1000,"हज़ार":1000,"हजार":1000,hajar:1000,veyyi:1000,savira:1000,aayiram:1000,
- lakh:100000,lac:100000,"लाख":100000,million:1000000,crore:10000000,karod:10000000};
+ lakh:100000,lac:100000,"लाख":100000,million:1000000,crore:10000000,karod:10000000,cien:100,ciento:100,cem:100,cent:100,hundert:100,mil:1000,mille:1000,tausend:1000};
 var DIGIT_SCRIPTS="०१२३४५६७८९০১২৩৪৫৬৭৮৯૦૧૨૩૪૫૬૭૮૯੦੧੨੩੪੫੬੭੮੯௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯൦൧൨൩൪൫൬൭൮൯";
 function normalizeDigits(t){
   return t.replace(/[०-९০-৯૦-૯੦-੯௦-௯౦-౯೦-೯൦-൯]/g,function(ch){
@@ -1061,7 +1237,8 @@ function parseSpokenAmount(text){
   var t=normalizeDigits(String(text).toLowerCase()).replace(/,/g,"");
   var m=t.match(/\d+(?:\.\d+)?/);
   if(m)return Math.floor(parseFloat(m[0]));
-  var words=t.replace(/[^a-z\u0900-\u097F\s-]/g," ").split(/[\s-]+/).filter(Boolean);
+  t=t.normalize?t.normalize("NFD").replace(/[\u0300-\u036f]/g,""):t;
+  var words=t.replace(/[^\p{L}\p{M}\s-]/gu," ").split(/[\s-]+/).filter(Boolean);
   var total=0,current=0,found=false;
   for(var i=0;i<words.length;i++){
     var w=words[i].replace(/\d+$/,"");
@@ -1079,6 +1256,14 @@ function parseSpokenAmount(text){
 }
 // PARSER-END
 
+// DECISION-START
+function voiceAmountDecision(amounts, main){
+  var keys=Object.keys(amounts).map(Number).filter(function(k){return k>0;}).sort(function(a,b){return a-b;});
+  if(!keys.length)return {action:"none",options:[]};
+  if(keys.length>1)return {action:"choose",options:keys};
+  return {action:"deposit",amount:keys[0],options:keys};
+}
+// DECISION-END
 var recognition=null,listeningBtn=null,voiceHandled=false,voiceTarget="amt";
 function voiceSay(msg){$("voiceStatus").textContent=msg;}
 function startVoice(target,lang,attempt){
@@ -1135,16 +1320,36 @@ function handleVoice(text,target,results){
       var a=parseSpokenAmount(results[i][j].transcript);
       if(a!==null)amounts[a]=(amounts[a]||0)+1;
     }
-  var keys=Object.keys(amounts).map(Number);
-  if(!keys.length)return false; // caller retries in another language
-  // choose main amount if present, else most frequent alternative
-  var amount=main;
-  if(amount===null){keys.sort(function(x,y){return amounts[y]-amounts[x];});amount=keys[0];}
-  if(keys.length>1&&main===null&&amounts[keys[0]]===amounts[keys[1]]){
+  var decision=voiceAmountDecision(amounts, main);
+  if(decision.action==="none")return false; // caller retries in another language
+  if(decision.action==="choose"){
+    // Conflicting alternatives: NEVER auto-deposit. User taps the right amount.
     voiceHandled=true;
-    voiceSay("🎤 Heard: \""+text+"\" — amount clear nahi hai ("+keys.join(" / ")+"). Deposit nahi kiya, dobara bolo.");
+    var opts=decision.options;
+    voiceSay("🎤 Heard: \""+text+"\" — amount clear nahi hai. Kaunsa sahi hai, tap karo:");
+    var box=$("voiceChoices"); box.innerHTML="";
+    var q=document.createElement("span"); q.className="vc-q";
+    q.textContent=opts.map(function(o){return money(o);}).join(" ya ")+"?";
+    box.appendChild(q);
+    opts.forEach(function(o){
+      var b=document.createElement("button"); b.type="button"; b.textContent=money(o);
+      b.addEventListener("click",function(){
+        box.innerHTML=""; $("amt").value=o; submitToken=newToken(); updatePreview();
+        voiceSay("🎤 "+money(o)+" chuna — deposit ho gaya ✅ Galat ho toh banner me Undo dabao.");
+        doDeposit(o);
+        var bb=$("banner"); if(bb)bb.scrollIntoView({behavior:"smooth",block:"nearest"});
+      });
+      box.appendChild(b);
+    });
+    var cancel=document.createElement("button"); cancel.type="button"; cancel.className="alt";
+    cancel.textContent="Cancel";
+    cancel.addEventListener("click",function(){box.innerHTML="";voiceSay("🎤 Cancel — koi deposit nahi hua. Dobara bolo ya type karo.");});
+    box.appendChild(cancel);
+    box.scrollIntoView({behavior:"smooth",block:"nearest"});
     return true;
   }
+  var amount=decision.amount;
+  $("voiceChoices").innerHTML="";
   if(!(amount>0)||amount>66795){
     voiceHandled=true;
     voiceSay("🎤 Heard: \""+text+"\" → "+amount+" target se zyada lag raha hai, deposit nahi kiya. Dobara bolo.");
