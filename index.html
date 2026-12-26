@@ -227,8 +227,8 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
       <div class="bar" role="progressbar" id="barWrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i id="barFill"></i>
       </div>
-      <div class="countdown" data-countdown role="timer" aria-label="Time left in 2027 challenge, deadline 31 December 2027">
-        <p class="countdown-label">⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b></p>
+      <div class="countdown" data-countdown role="timer" aria-label="Challenge starts in, 1 January 2027">
+        <p class="countdown-label" data-cd-label>⏳ Challenge starts in · <b>1 Jan 2027</b></p>
         <div class="countdown-grid" data-cd-grid>
           <div class="countdown-cell"><b data-cd="days">—</b><span>Days</span></div>
           <div class="countdown-cell"><b data-cd="hours">—</b><span>Hours</span></div>
@@ -302,8 +302,8 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
   <!-- ============ PRIVATE LEDGER (locked until explicitly revealed) ============ -->
   <main id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger" hidden>
     <h1>Private ledger</h1>
-    <div class="countdown countdown-ledger" data-countdown role="timer" aria-label="Time left in 2027 challenge, deadline 31 December 2027">
-      <p class="countdown-label">⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b></p>
+    <div class="countdown countdown-ledger" data-countdown role="timer" aria-label="Challenge starts in, 1 January 2027">
+      <p class="countdown-label" data-cd-label>⏳ Challenge starts in · <b>1 Jan 2027</b></p>
       <div class="countdown-grid" data-cd-grid>
         <div class="countdown-cell"><b data-cd="days">—</b><span>Days</span></div>
         <div class="countdown-cell"><b data-cd="hours">—</b><span>Hours</span></div>
@@ -1650,10 +1650,10 @@ $("resetBtn").addEventListener("click",askReset);
 $("micBtn").addEventListener("click",function(){startVoice("amt");});
 $("micCmdBtn").addEventListener("click",function(){startVoice("cmd");});
 
-/* ================= countdown to 31 Dec 2027 23:59:59 local ================= */
+/* ================= countdown: starts 1 Jan 2027, deadline 31 Dec 2027 ================= */
 // COUNTDOWN-START
-function countdownParts(nowMs, deadlineMs){
-  var diff = Math.floor((deadlineMs - nowMs) / 1000);
+function countdownParts(nowMs, targetMs){
+  var diff = Math.floor((targetMs - nowMs) / 1000);
   if (!(diff > 0)) return { done:true, days:0, hours:0, minutes:0, seconds:0 };
   return {
     done:false,
@@ -1663,25 +1663,43 @@ function countdownParts(nowMs, deadlineMs){
     seconds: diff % 60
   };
 }
+function countdownState(nowMs, startMs, deadlineMs){
+  if (nowMs < startMs)
+    return { phase:"before", label:"⏳ Challenge starts in · <b>1 Jan 2027</b>",
+             aria:"Challenge starts in, 1 January 2027",
+             parts:countdownParts(nowMs, startMs) };
+  if (nowMs < deadlineMs)
+    return { phase:"running", label:"⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b>",
+             aria:"Time left in 2027 challenge, deadline 31 December 2027",
+             parts:countdownParts(nowMs, deadlineMs) };
+  return { phase:"done", label:"⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b>",
+           aria:"Challenge time complete, deadline 31 December 2027",
+           parts:countdownParts(nowMs, deadlineMs) };
+}
 // COUNTDOWN-END
+var CHALLENGE_START = new Date(2027, 0, 1, 0, 0, 0).getTime();
 var CHALLENGE_DEADLINE = new Date(2027, 11, 31, 23, 59, 59).getTime();
 function pad2(n){ return (n < 10 ? "0" : "") + n; }
 function updateCountdown(){
-  var p = countdownParts(Date.now(), CHALLENGE_DEADLINE);
+  var st = countdownState(Date.now(), CHALLENGE_START, CHALLENGE_DEADLINE);
+  var p = st.parts, donePhase = st.phase === "done";
   var boxes = document.querySelectorAll("[data-countdown]");
   for (var i = 0; i < boxes.length; i++){
     var grid = boxes[i].querySelector("[data-cd-grid]");
     var done = boxes[i].querySelector("[data-cd-done]");
-    if (grid) grid.hidden = p.done;
-    if (done) done.hidden = !p.done;
-    if (!p.done){
+    var label = boxes[i].querySelector("[data-cd-label]");
+    if (label && label.innerHTML !== st.label) label.innerHTML = st.label;
+    boxes[i].setAttribute("aria-label", st.aria);
+    if (grid) grid.hidden = donePhase;
+    if (done) done.hidden = !donePhase;
+    if (!donePhase){
       boxes[i].querySelector('[data-cd="days"]').textContent = p.days;
       boxes[i].querySelector('[data-cd="hours"]').textContent = pad2(p.hours);
       boxes[i].querySelector('[data-cd="minutes"]').textContent = pad2(p.minutes);
       boxes[i].querySelector('[data-cd="seconds"]').textContent = pad2(p.seconds);
     }
   }
-  return p.done;
+  return donePhase;
 }
 updateCountdown();
 var countdownTimer = setInterval(function(){
