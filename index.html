@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Save Money Challenge — 365 Days</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+.wrap{max-width:1100px;margin:0 auto;padding:20px}
+h1{margin:0 0 4px;font-size:28px}.sub{color:#94a3b8;margin-bottom:18px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;text-align:center}
+.stat b{display:block;font-size:26px}.stat span{color:#94a3b8;font-size:13px}
+.pct{font-size:44px;font-weight:800;text-align:center}
+.bar{height:18px;background:#334155;border-radius:99px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#84cc16);width:0;transition:width .4s}
+.row{display:flex;gap:10px;flex-wrap:wrap}input{flex:1;min-width:160px;padding:13px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:17px}
+button{padding:13px 20px;border:0;border-radius:10px;background:#22c55e;color:#052e16;font-weight:700;cursor:pointer;font-size:15px}
+button.alt{background:#334155;color:#e2e8f0}button:disabled{opacity:.5}
+#preview,#result{margin-top:12px;color:#a5f3fc;min-height:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+.cell{padding:10px 2px;text-align:center;border-radius:9px;background:#0f172a;border:1px solid #334155;cursor:pointer;font-size:14px;position:relative}
+.cell:hover{border-color:#22c55e}.cell.done{background:#14532d;border-color:#22c55e;color:#bbf7d0;text-decoration:line-through}
+.cell.partial{background:#713f12;border-color:#f59e0b;color:#fde68a}
+.cell small{display:block;font-size:10px;text-decoration:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:#94a3b8;font-size:13px;margin-bottom:10px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+footer{color:#64748b;text-align:center;padding:10px;font-size:13px}
+</style></head><body><div class="wrap">
+<h1>💰 Save Money Challenge</h1>
+<div class="sub">365 numbers. Cancel them all in 2027. Number N = ₹N. Total target ₹66,795 — but your money stays private: this page never shows totals or dates.</div>
+
+<div class="card"><div class="pct" id="pct">0.00%</div><div class="bar"><i id="bar"></i></div>
+<div class="stats">
+<div class="stat"><b>365</b><span>Total challenge days</span></div>
+<div class="stat"><b id="done">0</b><span>Completed numbers</span></div>
+<div class="stat"><b id="partial">0</b><span>Partially completed</span></div>
+<div class="stat"><b id="left">365</b><span>Remaining numbers</span></div>
+</div></div>
+
+<div class="card"><h3 style="margin-top:0">Enter amount — it splits &amp; cancels automatically</h3>
+<div class="row"><input id="amt" type="number" min="1" placeholder="Amount in ₹, e.g. 100">
+<button id="go">Split &amp; cancel</button><button class="alt" id="undo">Undo last</button><button class="alt" id="reset">Reset</button></div>
+<div id="preview"></div><div id="result"></div></div>
+
+<div class="card"><div class="legend">
+<span><i class="dot" style="background:#0f172a;border:1px solid #475569"></i>Available</span>
+<span><i class="dot" style="background:#713f12"></i>Partially saved</span>
+<span><i class="dot" style="background:#14532d"></i>Completed / cancelled</span>
+<span>Tip: tap any number to cancel it directly.</span></div>
+<div class="grid" id="grid"></div></div>
+<footer>Your progress is saved privately in your own browser (localStorage). Nothing is uploaded anywhere.</footer>
+</div>
+<script>
+const KEY='save-money-challenge-v1';
+let S=JSON.parse(localStorage.getItem(KEY)||'{"saved":{},"history":[]}');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const rem=n=>n-(S.saved[n]||0);
+function allocate(amount){
+  let left=amount;const alloc=[];
+  // 1) exact number
+  if(left>0&&rem(left)===left&&left<=365&&!S.saved[left]){alloc.push([left,left]);left=0;}
+  // 2) finish partials first (smallest remaining)
+  if(left>0){Object.keys(S.saved).map(Number).filter(n=>rem(n)>0).sort((a,b)=>rem(a)-rem(b)).forEach(n=>{if(left>=rem(n)){alloc.push([n,rem(n)]);left-=rem(n);}});}
+  // 3) exact combination of available numbers (greedy largest-first works for 1..365 coin set when exact exists; verify)
+  if(left>0){
+    const avail=[];for(let n=365;n>=1;n--)if(!S.saved[n])avail.push(n);
+    let t=left;const pick=[];
+    for(const n of avail){if(n<=t){pick.push(n);t-=n;if(!t)break;}}
+    if(t===0){pick.forEach(n=>alloc.push([n,n]));left=0;}
+    else{ // complete as many as possible, leave at most one partial
+      let t2=left;const pick2=[];
+      for(const n of avail){if(n<t2){pick2.push(n);t2-=n;}}
+      pick2.forEach(n=>alloc.push([n,n]));left=t2;
+      if(left>0){const target=avail.find(n=>!pick2.includes(n)&&n>left)||avail.find(n=>!pick2.includes(n));
+        if(target){const give=Math.min(left,rem(target));alloc.push([target,give]);left-=give;}}
+    }
+  }
+  return{alloc,left};
+}
+function describe(amount){
+  const{alloc,left}=allocate(amount);if(!alloc.length)return'Nothing to allocate.';
+  const done=alloc.filter(([n,a])=>a===rem(n)).map(([n])=>n);
+  const part=alloc.filter(([n,a])=>a<rem(n)).map(([n,a])=>n+' (₹'+(rem(n)-a)+' left)');
+  let s='₹'+amount+' will split as: ';
+  if(done.length)s+='cancel '+done.join(', ');
+  if(part.length)s+=(done.length?' + ':'')+'partial '+part.join(', ');
+  if(left>0)s+=' — ₹'+left+' over target, not counted';
+  return s;
+}
+function render(){
+  const g=document.getElementById('grid');g.innerHTML='';let done=0,part=0;
+  for(let n=1;n<=365;n++){const s=S.saved[n]||0;const d=document.createElement('div');
+    d.className='cell'+(s>=n?' done':s>0?' partial':'');
+    d.innerHTML=n+(s>0&&s<n?'<small>₹'+(n-s)+' left</small>':'');
+    d.title=s>=n?'Completed':s>0?'Partially saved':'Tap to cancel ₹'+n;
+    d.onclick=()=>{if(s<n)deposit(n-s);};
+    if(s>=n)done++;else if(s>0)part++;g.appendChild(d);}
+  document.getElementById('done').textContent=done;
+  document.getElementById('partial').textContent=part;
+  document.getElementById('left').textContent=365-done;
+  const p=(done/365*100);document.getElementById('pct').textContent=p.toFixed(2)+'%';
+  document.getElementById('bar').style.width=p+'%';
+}
+function deposit(amount){
+  amount=Math.floor(Number(amount));
+  if(!amount||amount<1){result('Enter a valid amount.');return;}
+  const{alloc,left}=allocate(amount);
+  if(!alloc.length){result('Challenge already complete 🎉');return;}
+  alloc.forEach(([n,a])=>S.saved[n]=(S.saved[n]||0)+a);
+  S.history.push({amount,alloc,left,at:new Date().toISOString()});save();render();
+  const done=alloc.filter(([n,a])=>S.saved[n]>=n).map(([n])=>n);
+  const part=alloc.filter(([n])=>S.saved[n]<n).map(([n])=>n);
+  result('✅ Deposit processed. Numbers completed: '+(done.join(', ')||'none')+(part.length?'. Partially updated: '+part.join(', '):'')+(left>0?'. ₹'+left+' was over the remaining target and was not counted.':''));
+  document.getElementById('amt').value='';document.getElementById('preview').textContent='';
+}
+const result=t=>document.getElementById('result').textContent=t;
+document.getElementById('amt').addEventListener('input',e=>{
+  const v=Math.floor(Number(e.target.value));
+  document.getElementById('preview').textContent=v>0?describe(v):'';});
+document.getElementById('go').onclick=()=>deposit(document.getElementById('amt').value);
+document.getElementById('amt').addEventListener('keydown',e=>{if(e.key==='Enter')deposit(e.target.value);});
+document.getElementById('undo').onclick=()=>{
+  const last=S.history.pop();if(!last){result('Nothing to undo.');return;}
+  last.alloc.forEach(([n,a])=>{S.saved[n]-=a;if(S.saved[n]<=0)delete S.saved[n];});
+  save();render();result('↩️ Last deposit undone. Numbers reopened: '+last.alloc.map(([n])=>n).join(', '));};
+document.getElementById('reset').onclick=()=>{
+  if(confirm('Reset the whole challenge? All cancelled numbers will reopen.')){
+    S={saved:{},history:[]};save();render();result('Reset done. 0/365 — fresh start!');}};
+render();
+</script></body></html>
