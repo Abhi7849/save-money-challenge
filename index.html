@@ -151,6 +151,25 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
 .conv-note{color:var(--dim);font-size:13px;line-height:1.55;margin:10px 0 0}
 .conv-eq{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
 .cur-conv{padding:0 12px 10px;color:var(--dim);font-size:12.5px;line-height:1.6}
+/* conversion card — matches Muse tracker: marigold-soft/brown panel */
+.conv-card{background:var(--marigold-soft);border:1px solid var(--marigold);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.conv-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.conv-head h2{margin:0;font-size:17px}
+.conv-refresh{padding:9px 18px;border-radius:999px;font-size:14px}
+.conv-big{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:38px;font-weight:600;
+  line-height:1.2;margin:16px 0 18px;letter-spacing:-.01em;word-break:break-word}
+.conv-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.conv-cols .lbl{color:var(--dim);font-size:13px;margin-bottom:5px}
+.conv-cols .val{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:16.5px;font-weight:500}
+.conv-other-lbl{color:var(--dim);font-size:14px;margin:0 0 10px}
+.conv-chips{display:flex;flex-wrap:wrap;gap:8px}
+.conv-chip{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13.5px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text);
+  border-radius:999px;padding:7px 14px;white-space:nowrap}
+.conv-foot{color:var(--dim);font-size:13px;line-height:1.55;margin:16px 0 0}
+@media(max-width:720px){.conv-big{font-size:29px}.conv-cols{grid-template-columns:1fr;gap:10px}
+  .cur-label{white-space:normal;text-align:right;font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -678,6 +697,7 @@ function renderLedger(){
     '<section class="ledger-stats">' +
       stat(""+sym()+"" + saved.toLocaleString("en-IN"), "Total saved") +
       stat(""+sym()+"" + (TARGET - saved).toLocaleString("en-IN"), "Remaining") +
+      stat((saved / TARGET * 100).toFixed(saved ? 2 : 0) + "%", "Of target") +
       stat(""+sym()+"" + TARGET.toLocaleString("en-IN"), "Target") +
       stat(deposits.length, "Deposits") +
       stat(last ? fmtDate(last.at) : "—", "Last deposit") +
@@ -733,6 +753,11 @@ function renderLedger(){
   });
   $("hideLedgerBtn").addEventListener("click", function(){
     ledgerRevealed = false; renderLedger();
+  });
+  var refreshBtn = $("refreshRateBtn");
+  if (refreshBtn) refreshBtn.addEventListener("click", function(){
+    refreshBtn.disabled = true; refreshBtn.textContent = "Refreshing…";
+    fetchFx(true);
   });
 }
 
@@ -821,7 +846,7 @@ $("cmd").addEventListener("keydown", function(e){
 /* ================= currency conversion (approx equivalents) ================= */
 /* Rates are units of currency per 1 INR. Live rates fetched from open.er-api.com
    (free, no key); built-in approximate fallback used offline. */
-var FALLBACK_RATES={INR:1,USD:0.01076,EUR:0.01006,GBP:0.00842,JPY:1.75,AED:0.0395,AUD:0.0172,CAD:0.0156,SGD:0.0145,PKR:2.98,BDT:1.34,NPR:1.6,LKR:3.36,CNY:0.0805,CHF:0.0099,NZD:0.0192,HKD:0.0878,KRW:16.4,SAR:0.0421,QAR:0.0408,KWD:0.00345,ZAR:0.205,BRL:0.068,MXN:0.228,RUB:1.12,TRY:0.475,IDR:186,MYR:0.0525,THB:0.405,PHP:0.66,VND:295,NGN:17.5,KES:1.45,EGP:0.56,PLN:0.044,SEK:0.118,NOK:0.124,DKK:0.077};
+var FALLBACK_RATES={INR:1,USD:0.010758,EUR:0.010062,GBP:0.008419,JPY:1.7427,AED:0.03952,AUD:0.016503,CAD:0.0156,SGD:0.01399,PKR:2.976,BDT:1.34,NPR:1.6,LKR:3.36,CNY:0.0805,CHF:0.0099,NZD:0.0192,HKD:0.0878,KRW:16.4,SAR:0.0421,QAR:0.0408,KWD:0.00345,ZAR:0.205,BRL:0.068,MXN:0.228,RUB:1.12,TRY:0.475,IDR:186,MYR:0.0525,THB:0.405,PHP:0.66,VND:295,NGN:17.5,KES:1.45,EGP:0.56,PLN:0.044,SEK:0.118,NOK:0.124,DKK:0.077};
 var CONV_CODES=["INR","USD","EUR","GBP","JPY","AED","AUD","CAD","SGD","PKR","BDT","NPR","LKR","CNY"];
 var fxRates=null, fxSource="built-in approximate rates (offline)", fxDate="", fxFetching=false;
 try{
@@ -846,43 +871,70 @@ function convName(code){
 }
 function fmtConv(v, code){
   if(v===null || !isFinite(v)) return "—";
-  var dec = (["JPY","KRW","VND","IDR"].indexOf(code)>=0 || Math.abs(v)>=1000) ? 0 : 2;
+  var dec = (["JPY","KRW","VND","IDR"].indexOf(code)>=0 || Math.abs(v)>=10000) ? 0 : 2;
   return convSymbol(code) + v.toLocaleString("en-IN",{minimumFractionDigits:dec,maximumFractionDigits:dec});
 }
-function fetchFx(){
-  if(fxFetching || fxRates) return;
+function inrFmt(v){ return "₹" + Number(v).toLocaleString("en-IN"); }
+/* Conversion target = selected currency; INR selected -> USD reference (₹≈₹ is meaningless) */
+function convTargetCode(){ return curCode==="INR" ? "USD" : curCode; }
+function fmtRate(v){
+  if(!v || !isFinite(v)) return "—";
+  var dec = v<0.01 ? 6 : v<1 ? 5 : v<100 ? 4 : 2;
+  return v.toFixed(dec).replace(/0+$/,"").replace(/\.$/,"");
+}
+function updateCornerLabel(){
+  var el=document.getElementById("curLabel");
+  if(!el || typeof cur!=="function") return;
+  var target=convTargetCode();
+  el.textContent=cur()[1]+" · "+inrFmt(TARGET)+" ≈ "+
+    fmtConv(convertAmt(TARGET,"INR",target),target)+" total";
+}
+function fetchFx(force){
+  if(fxFetching || (fxRates && !force)) return;
   fxFetching=true;
   fetch("https://open.er-api.com/v6/latest/INR").then(function(res){return res.json();}).then(function(d){
     if(d && d.result==="success" && d.rates && d.rates.USD){
-      fxRates=d.rates; fxSource="open.er-api.com (live)";
+      fxRates=d.rates; fxSource="ExchangeRate-API (live)";
       fxDate=d.time_last_update_utc ? new Date(d.time_last_update_utc).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) : "";
       try{localStorage.setItem("save-money-challenge-fx",JSON.stringify({rates:fxRates,source:fxSource,date:fxDate,at:Date.now()}));}catch(e){}
+      updateCornerLabel();
       if(typeof buildCurMenu==="function") buildCurMenu();
       if(typeof ledgerRevealed!=="undefined" && ledgerRevealed) renderLedger();
-    }
-  }).catch(function(){ /* keep fallback rates */ }).then(function(){ fxFetching=false; });
+    } else if(force && typeof ledgerRevealed!=="undefined" && ledgerRevealed) renderLedger();
+  }).catch(function(){
+    if(force && typeof ledgerRevealed!=="undefined" && ledgerRevealed) renderLedger();
+  }).then(function(){ fxFetching=false; });
 }
 function conversionSection(saved){
   fetchFx();
-  var rows=CONV_CODES.filter(function(code){return code!==curCode;}).map(function(code){
-    return "<tr><td>"+convName(code)+" <span class='hint'>("+code+")</span></td>"+
-      "<td class='conv-eq'>"+fmtConv(convertAmt(TARGET,curCode,code),code)+"</td>"+
-      "<td class='conv-eq'>"+fmtConv(convertAmt(saved,curCode,code),code)+"</td>"+
-      "<td class='conv-eq'>"+fmtConv(convertAmt(TARGET-saved,curCode,code),code)+"</td></tr>";
-  }).join("");
-  return '<section class="card"><h2>Currency conversion — convert karenge toh kitna hoga?</h2>'+
-    '<p class="hint">Your target is <b>'+money(TARGET)+'</b> ('+cur()[1]+'). In other currencies that is approximately:</p>'+
-    '<div class="scroll"><table><thead><tr><th>Currency</th><th>Target '+money(TARGET)+' ≈</th><th>Saved '+money(saved)+' ≈</th><th>Remaining '+money(TARGET-saved)+' ≈</th></tr></thead><tbody>'+
-    rows+"</tbody></table></div>"+
-    '<p class="conv-note">≈ Approximate conversion only — exchange rate may change. Source: '+fxSource+(fxDate?" · "+fxDate:"")+
-    '. Your challenge numbers (1–365) and target '+money(TARGET)+' stay the same; this only shows what that amount is worth in another currency.</p></section>';
+  var target=convTargetCode(), tName=convName(target), tSym=convSymbol(target);
+  var rate=rates()[target]; /* units of target per ₹1 */
+  var chips=["EUR","GBP","AED","JPY","AUD","SGD","PKR"].filter(function(c){return c!==target;});
+  if(chips.length<7) chips.unshift("USD");
+  var live=fxSource.indexOf("live")>=0;
+  return '<section class="conv-card" aria-label="Currency conversion">'+
+    '<div class="conv-head"><h2>Converted into '+tName+' ('+target+')</h2>'+
+    '<button class="conv-refresh" id="refreshRateBtn" type="button">Refresh rate</button></div>'+
+    '<div class="conv-big">'+inrFmt(TARGET)+' ≈ '+fmtConv(convertAmt(TARGET,"INR",target),target)+'</div>'+
+    '<div class="conv-cols">'+
+      '<div><div class="lbl">Total saved, converted</div><div class="val">'+inrFmt(saved)+' ≈ '+fmtConv(convertAmt(saved,"INR",target),target)+'</div></div>'+
+      '<div><div class="lbl">Remaining, converted</div><div class="val">'+inrFmt(TARGET-saved)+' ≈ '+fmtConv(convertAmt(TARGET-saved,"INR",target),target)+'</div></div>'+
+      '<div><div class="lbl">Today\'s rate</div><div class="val">₹1 = '+tSym+fmtRate(rate)+' · '+tSym+'1 ≈ ₹'+(rate?(1/rate).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}):"—")+'</div></div>'+
+    '</div>'+
+    '<p class="conv-other-lbl">'+inrFmt(TARGET)+' in other currencies:</p>'+
+    '<div class="conv-chips">'+chips.map(function(code){
+      return '<span class="conv-chip">'+code+' ≈ '+fmtConv(convertAmt(TARGET,"INR",code),code)+'</span>';
+    }).join("")+'</div>'+
+    '<p class="conv-foot">'+(live
+      ? 'Live rate from ExchangeRate-API'+(fxDate?' · updated '+fxDate:'')+'.'
+      : 'Approximate rate (offline fallback) — exchange rate may change.')+
+    ' Conversion is for reference — your challenge numbers stay 1–365 in '+cur()[1]+'.</p></section>';
 }
 function conversionMenuLine(){
   fetchFx();
-  var top=["INR","USD","EUR","GBP"].filter(function(code){return code!==curCode;}).slice(0,3);
-  return '<div class="cur-conv">'+money(TARGET)+' ≈ '+
-    top.map(function(code){return fmtConv(convertAmt(TARGET,curCode,code),code);}).join(" ≈ ")+
-    '<br>Approx rate, may change · '+fxSource+(fxDate?" · "+fxDate:"")+"</div>";
+  var target=convTargetCode();
+  return '<div class="cur-conv">'+inrFmt(TARGET)+' ≈ '+fmtConv(convertAmt(TARGET,"INR",target),target)+
+    ' ('+convName(target)+')<br>Approx rate, may change · '+fxSource+(fxDate?" · "+fxDate:"")+"</div>";
 }
 
 /* ================= currency ================= */
@@ -904,7 +956,7 @@ function sym(){return cur()[2];}
 function money(v){return sym()+Number(v).toLocaleString("en-IN");}
 function applyCurrency(){
   var c=cur();
-  $("curLabel").textContent=c[1]+" "+c[2]+" · Total "+money(TARGET);
+  updateCornerLabel();
   $("subText").textContent="Cancel all 365 numbers. Number N = "+sym()+"N — finish them all and you save "+money(TARGET)+" in 2027. Save any amount, any day: it splits and cancels automatically.";
   $("amt").placeholder="Amount in "+c[2]+", e.g. 100 — or tap 🎤 and speak";
   $("cmd").placeholder='Or type / speak a command — "I saved '+sym()+'200", "Undo", "Reset everything"';
