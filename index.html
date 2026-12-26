@@ -182,6 +182,23 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
 .conv-foot{color:var(--dim);font-size:13px;line-height:1.55;margin:16px 0 0}
 @media(max-width:720px){.conv-big{font-size:29px}.conv-cols{grid-template-columns:1fr;gap:10px}
   .cur-label{white-space:normal;text-align:right;font-size:12.5px}}
+
+/* countdown to 31 Dec 2027 */
+.countdown{margin:18px auto 2px;max-width:560px}
+.countdown-label{color:var(--dim);font-size:13px;font-weight:600;letter-spacing:.02em;margin:0 0 9px}
+.countdown-label b{color:var(--text)}
+.countdown-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.countdown-cell{background:var(--marigold-soft);border:1px solid var(--marigold);
+  border-radius:var(--radius);padding:10px 4px 8px;text-align:center}
+.countdown-cell b{display:block;font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:26px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.countdown-cell span{display:block;color:var(--dim);font-size:11.5px;margin-top:5px;
+  text-transform:uppercase;letter-spacing:.06em}
+.countdown-done{font-weight:600;color:var(--text);background:var(--marigold-soft);
+  border:1px solid var(--marigold);border-radius:var(--radius);padding:12px 14px}
+.countdown-ledger{margin:0 0 18px;max-width:560px}
+.countdown-ledger .countdown-label{text-align:left}
+@media(max-width:480px){.countdown-cell b{font-size:21px}.countdown-grid{gap:6px}}
 </style>
 </head>
 <body>
@@ -209,6 +226,16 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
       <div class="hero-sub" id="heroSub">0 / 365 numbers cancelled</div>
       <div class="bar" role="progressbar" id="barWrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i id="barFill"></i>
+      </div>
+      <div class="countdown" data-countdown role="timer" aria-label="Time left in 2027 challenge, deadline 31 December 2027">
+        <p class="countdown-label">⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b></p>
+        <div class="countdown-grid" data-cd-grid>
+          <div class="countdown-cell"><b data-cd="days">—</b><span>Days</span></div>
+          <div class="countdown-cell"><b data-cd="hours">—</b><span>Hours</span></div>
+          <div class="countdown-cell"><b data-cd="minutes">—</b><span>Minutes</span></div>
+          <div class="countdown-cell"><b data-cd="seconds">—</b><span>Seconds</span></div>
+        </div>
+        <div class="countdown-done" data-cd-done hidden>🎉 Challenge time complete — 31 Dec 2027 deadline aa gaya!</div>
       </div>
     </section>
 
@@ -275,6 +302,16 @@ footer{color:var(--dim);text-align:center;font-size:13px;line-height:1.6;padding
   <!-- ============ PRIVATE LEDGER (locked until explicitly revealed) ============ -->
   <main id="panel-ledger" role="tabpanel" aria-labelledby="tab-ledger" hidden>
     <h1>Private ledger</h1>
+    <div class="countdown countdown-ledger" data-countdown role="timer" aria-label="Time left in 2027 challenge, deadline 31 December 2027">
+      <p class="countdown-label">⏳ Time left in 2027 challenge · deadline <b>31 Dec 2027</b></p>
+      <div class="countdown-grid" data-cd-grid>
+        <div class="countdown-cell"><b data-cd="days">—</b><span>Days</span></div>
+        <div class="countdown-cell"><b data-cd="hours">—</b><span>Hours</span></div>
+        <div class="countdown-cell"><b data-cd="minutes">—</b><span>Minutes</span></div>
+        <div class="countdown-cell"><b data-cd="seconds">—</b><span>Seconds</span></div>
+      </div>
+      <div class="countdown-done" data-cd-done hidden>🎉 Challenge time complete — 31 Dec 2027 deadline aa gaya!</div>
+    </div>
     <p class="sub">Totals, dates and history live here only — never on the Challenge dashboard.</p>
     <section class="card locked" id="ledgerLocked">
       <div class="lock" aria-hidden="true">🔒</div>
@@ -1612,6 +1649,44 @@ function handleVoice(text,target,results){
 $("resetBtn").addEventListener("click",askReset);
 $("micBtn").addEventListener("click",function(){startVoice("amt");});
 $("micCmdBtn").addEventListener("click",function(){startVoice("cmd");});
+
+/* ================= countdown to 31 Dec 2027 23:59:59 local ================= */
+// COUNTDOWN-START
+function countdownParts(nowMs, deadlineMs){
+  var diff = Math.floor((deadlineMs - nowMs) / 1000);
+  if (!(diff > 0)) return { done:true, days:0, hours:0, minutes:0, seconds:0 };
+  return {
+    done:false,
+    days: Math.floor(diff / 86400),
+    hours: Math.floor(diff % 86400 / 3600),
+    minutes: Math.floor(diff % 3600 / 60),
+    seconds: diff % 60
+  };
+}
+// COUNTDOWN-END
+var CHALLENGE_DEADLINE = new Date(2027, 11, 31, 23, 59, 59).getTime();
+function pad2(n){ return (n < 10 ? "0" : "") + n; }
+function updateCountdown(){
+  var p = countdownParts(Date.now(), CHALLENGE_DEADLINE);
+  var boxes = document.querySelectorAll("[data-countdown]");
+  for (var i = 0; i < boxes.length; i++){
+    var grid = boxes[i].querySelector("[data-cd-grid]");
+    var done = boxes[i].querySelector("[data-cd-done]");
+    if (grid) grid.hidden = p.done;
+    if (done) done.hidden = !p.done;
+    if (!p.done){
+      boxes[i].querySelector('[data-cd="days"]').textContent = p.days;
+      boxes[i].querySelector('[data-cd="hours"]').textContent = pad2(p.hours);
+      boxes[i].querySelector('[data-cd="minutes"]').textContent = pad2(p.minutes);
+      boxes[i].querySelector('[data-cd="seconds"]').textContent = pad2(p.seconds);
+    }
+  }
+  return p.done;
+}
+updateCountdown();
+var countdownTimer = setInterval(function(){
+  if (updateCountdown()) clearInterval(countdownTimer);
+}, 1000);
 
 applyCurrency();
 
