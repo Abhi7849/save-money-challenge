@@ -511,7 +511,9 @@ function depositBanner(tx){
       return '<span class="part-chip">' + n + " · "+sym()+"" + remainingOf(n) + " left</span>"; }).join("");
   if (tx.excess > 0)
     html += "<br>"+sym()+"" + tx.excess + " was over the remaining target and was not counted.";
+  html += '<br><button type="button" id="bannerUndoBtn" style="margin-top:10px;padding:10px 18px;border-radius:999px;background:var(--stamp);color:#fff;border:0;font-weight:700;cursor:pointer">↩ Undo this deposit</button>';
   showBanner(html);
+  var ub=$("bannerUndoBtn"); if(ub)ub.addEventListener("click",function(){ var last=lastUndoable(); if(!last)return; var rev=undoTransaction(last.id); showBanner("↩️ <b>Deposit undone.</b><br>Numbers reopened: "+rev.allocations.map(function(a){return '<span class="part-chip">'+a[0]+"</span>";}).join("")); render(); if(ledgerRevealed)renderLedger(); });
 }
 
 function render(){
@@ -1077,54 +1079,84 @@ function parseSpokenAmount(text){
 }
 // PARSER-END
 
-var recognition=null,listeningBtn=null;
+var recognition=null,listeningBtn=null,voiceHandled=false,voiceTarget="amt";
 function voiceSay(msg){$("voiceStatus").textContent=msg;}
-function startVoice(target){
+function startVoice(target,lang,attempt){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){voiceSay("🎤 Voice is not supported in this browser — please use Chrome or Edge. You can still type the amount.");return;}
-  if(recognition){recognition.stop();return;}
+  if(recognition&&!attempt){try{recognition.stop();}catch(e){}return;}
+  voiceTarget=target; voiceHandled=false;
   recognition=new SR();
-  recognition.lang=navigator.language||"en-IN";
-  recognition.interimResults=true; recognition.maxAlternatives=3;
+  recognition.lang=lang||navigator.language||"en-IN";
+  recognition.interimResults=true; recognition.maxAlternatives=5; recognition.continuous=false;
   listeningBtn=target==="cmd"?$("micCmdBtn"):$("micBtn");
   listeningBtn.classList.add("listening"); listeningBtn.textContent="⏹";
-  voiceSay("🎤 Listening… speak any amount in any language (e.g. \"do sau pachas\", \"two hundred fifty\", \"२५०\").");
+  voiceSay("🎤 Listening… amount bolo, recognize hote hi automatically deposit ho jayega (e.g. \"do sau pachas\", \"two hundred fifty\").");
   recognition.onresult=function(ev){
     var heard="",finalText="";
-    for(var i=ev.resultIndex;i<ev.results.length;i++){
+    for(var i=0;i<ev.results.length;i++){
       heard+=ev.results[i][0].transcript;
       if(ev.results[i].isFinal)finalText+=ev.results[i][0].transcript;
     }
-    if(heard)voiceSay("🎤 Heard: \""+heard.trim()+"\"");
-    if(finalText)handleVoice(finalText.trim(),target,ev.results);
+    if(heard&&!voiceHandled)voiceSay("🎤 Heard: \""+heard.trim()+"\"");
+    if(finalText&&!voiceHandled){
+      var ok=handleVoice(finalText.trim(),target,ev.results);
+      if(!ok&&!attempt){
+        // retry once in Hindi-India, then English-India, if first language didn't parse
+        var next=(recognition.lang==="hi-IN")?"en-IN":"hi-IN";
+        voiceSay("🎤 Samajh nahi aaya — ek baar phir sun raha hu, amount dobara bolo…");
+        setTimeout(function(){ if(!voiceHandled)startVoice(target,next,1); },350);
+      }
+    }
   };
   recognition.onerror=function(ev){
+    if(voiceHandled)return;
     if(ev.error==="not-allowed"||ev.error==="service-not-allowed")
       voiceSay("🎤 Microphone permission denied. Allow mic access in the browser address bar, then tap 🎤 again.");
     else if(ev.error==="no-speech")voiceSay("🎤 Nothing heard — tap 🎤 and speak again.");
-    else voiceSay("🎤 Voice error ("+ev.error+") — try again or type the amount.");
+    else if(ev.error!=="aborted")voiceSay("🎤 Voice error ("+ev.error+") — try again or type the amount.");
   };
   recognition.onend=function(){
     if(listeningBtn){listeningBtn.classList.remove("listening");listeningBtn.textContent="🎤";}
-    recognition=null;listeningBtn=null;
+    recognition=null;
   };
   try{recognition.start();}catch(e){voiceSay("🎤 Could not start voice — try again.");recognition=null;}
 }
 function handleVoice(text,target,results){
   var low=text.toLowerCase();
-  if(/\b(undo|wapas|vaapas|peeche)\b/.test(low)||low.indexOf("undo")>=0){voiceSay("🎤 Heard: \""+text+"\" — undo.");doUndoLast();return;}
-  if(/reset/.test(low)){voiceSay("🎤 Heard: \""+text+"\" — reset.");askReset();return;}
-  if(/completed|cancelled|complete numbers/.test(low)){runCommand("show completed numbers");return;}
-  // try alternatives for a parseable amount
-  var amount=parseSpokenAmount(text);
-  if(amount===null&&results){
-    for(var i=0;i<results.length&&amount===null;i++)
-      for(var j=1;j<results[i].length;j++){amount=parseSpokenAmount(results[i][j].transcript);if(amount!==null)break;}
+  if(/\b(undo|wapas|vaapas|peeche)\b/.test(low)){voiceHandled=true;voiceSay("🎤 Heard: \""+text+"\" — undo.");doUndoLast();return true;}
+  if(/reset/.test(low)){voiceHandled=true;voiceSay("🎤 Heard: \""+text+"\" — reset.");askReset();return true;}
+  if(/completed|cancelled|complete numbers/.test(low)){voiceHandled=true;runCommand("show completed numbers");return true;}
+  // collect amounts from main transcript + alternatives; ambiguous if they disagree
+  var amounts={};
+  var main=parseSpokenAmount(text); if(main!==null)amounts[main]=1;
+  if(results)for(var i=0;i<results.length;i++)
+    for(var j=0;j<results[i].length;j++){
+      var a=parseSpokenAmount(results[i][j].transcript);
+      if(a!==null)amounts[a]=(amounts[a]||0)+1;
+    }
+  var keys=Object.keys(amounts).map(Number);
+  if(!keys.length)return false; // caller retries in another language
+  // choose main amount if present, else most frequent alternative
+  var amount=main;
+  if(amount===null){keys.sort(function(x,y){return amounts[y]-amounts[x];});amount=keys[0];}
+  if(keys.length>1&&main===null&&amounts[keys[0]]===amounts[keys[1]]){
+    voiceHandled=true;
+    voiceSay("🎤 Heard: \""+text+"\" — amount clear nahi hai ("+keys.join(" / ")+"). Deposit nahi kiya, dobara bolo.");
+    return true;
   }
-  if(amount===null){voiceSay("🎤 Heard: \""+text+"\" — number samajh nahi aaya. Try again, e.g. \"pachas\" or \"fifty\".");return;}
+  if(!(amount>0)||amount>66795){
+    voiceHandled=true;
+    voiceSay("🎤 Heard: \""+text+"\" → "+amount+" target se zyada lag raha hai, deposit nahi kiya. Dobara bolo.");
+    return true;
+  }
+  // AUTO-DEPOSIT immediately on recognition
+  voiceHandled=true;
   $("amt").value=amount; submitToken=newToken(); updatePreview();
-  voiceSay("🎤 Heard: \""+text+"\" → "+money(amount)+". Preview ready — tap Split & cancel to confirm.");
-  $("splitBtn").focus();
+  voiceSay("🎤 Heard: \""+text+"\" → "+money(amount)+" — automatically deposit ho gaya ✅ Galat ho toh banner me Undo dabao.");
+  doDeposit(amount);
+  var b=$("banner"); if(b)b.scrollIntoView({behavior:"smooth",block:"nearest"});
+  return true;
 }
 $("resetBtn").addEventListener("click",askReset);
 $("micBtn").addEventListener("click",function(){startVoice("amt");});
